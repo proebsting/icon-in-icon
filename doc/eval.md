@@ -11,11 +11,11 @@ A program that links it can take Icon source text that it meets while
 it runs — typed by its user, read from a file, built by the
 program — and evaluate it.
 The text is turned into a syntax tree by the same lexer, parser and
-semantic analysis that the Jcon translator uses,
+semantic analysis that the translator uses,
 and the interpreter walks that tree.
 
 The interpreter is an ordinary Icon program.
-It is built with `icont`, not with Jcon, and what is described
+It is built with `icont`, and what is described
 here is for programs that are run by Icon.
 
 ## A first example
@@ -165,7 +165,7 @@ them.  A program says `link ieval` and is built with that
 directory in `IPATH`:
 
 ```sh
-IPATH=/path/to/jcon/interp icont myprog.icn
+IPATH=/path/to/icon-in-icon/interp icont myprog.icn
 ```
 
 Two things about running it need attention.
@@ -268,7 +268,7 @@ interp/iconi prog.icn arg ...
 ```
 
 It is useful for trying the interpreter and as a check on it;
-it is far slower than `icont` or Jcon.
+it is far slower than `icont`.
 
 ## Limitations
 

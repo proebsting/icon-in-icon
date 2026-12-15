@@ -1,8 +1,6 @@
 # Agreement with icont
 
-[Jcon index](index.md)
-
-Jcon's translator is a separate program from `icont`, the translator of
+This translator is a separate program from `icont`, the translator of
 Version 9 of Icon: its preprocessor, lexical analyzer and parser are
 written by hand in Icon, where `icont` uses C and a Yacc grammar.
 This page says how closely the two agree, how that was checked,
@@ -10,8 +8,8 @@ and where they still differ.
 
 Two questions are answered here:
 
-1. Does Jcon's front end accept the same language as `icont`?
-2. Does `jcont -b` write the same ucode as `icont -c`?
+1. Does it accept the same language as `icont`?
+2. Does `iconf -b` write the same ucode as `icont -c`?
 
 The answer to both is yes, with the exceptions listed under
 [Differences that remain](#differences-that-remain).
@@ -30,7 +28,6 @@ All of this was done with Icon 9.5.25a.
 | The same files: ucode | identical `.u1` and `.u2` for all 949 |
 | The preprocessor's error messages for the 7 rejected files, which are the tests of the preprocessor | identical |
 | 51,500 files made up at random (see below) | one difference, since removed (the character 255, below) |
-| The class files Jcon generates for the same 956 files, before and after the changes | identical for 955; the other has `++2` in it (see below) |
 | 55 small programs, one for each difference that was found | in the test suite; see below |
 
 The files made up at random were of five kinds: programs generated from
@@ -73,9 +70,9 @@ For nearly all of them that was in line and column records and in the
 numbering of constants; 14 had different instructions,
 13 of them because of the predefined symbols.
 
-### Errors in Jcon's translator
+### Errors
 
-These affected Jcon itself, not only its ucode.
+These affected all that the translator produces, not only its ucode.
 
 - **Prefix operators spelled like a binary operator.**
   `==x`, `===x`, `~=x`, `~==x` and `~===x` mean `= = x` and so on.
@@ -114,8 +111,8 @@ These affected Jcon itself, not only its ucode.
 ### Differences that only showed in ucode
 
 - An unknown keyword such as `&foo` was not rejected.
-- The symbols predefined for `$ifdef` were Jcon's, with `_JAVA`,
-  and not those of `icont`.  `jcont -b` now predefines what the Icon
+- The symbols predefined for `$ifdef` were a fixed list
+  and not those of `icont`.  It now predefines what the Icon
   system that runs the translator would: `_V9`, `_UNIX` and so on.
 - A name declared twice, as in `global p` beside `procedure p`,
   had two entries in the `.u2` file.
@@ -132,15 +129,14 @@ These affected Jcon itself, not only its ucode.
 ### Oddities of icont that the ucode now copies
 
 `icont` does some things that one would not expect.
-Since the aim is the same ucode, `jcont -b` now does them too.
+Since the aim is the same ucode, `iconf -b` now does them too.
 
 - **`{}` and `()` are taken for an omitted expression.**
   So `if e1 then e2 else {}` has no `else` clause, and fails when `e1`
   fails; `[{}]` is an empty list; `f({})` passes no argument; and
   `{}(a,b)` is `(a,b)`.
-  This is a dubious policy, but Jcon now follows it for the code it
-  generates for Java as well, so that a program behaves alike under
-  both systems; see [Language Differences](diffs.md).
+  This is a dubious policy, but the IR follows it as well as the ucode,
+  so that a program behaves alike however it is compiled.
 - **`||x` and `|||x`** are one repeated alternation, not two or three.
 - **A comment that starts a line with `#line`** must go on to give
   a line number: `#linear search` at the left margin is an error.
@@ -156,9 +152,9 @@ Since the aim is the same ucode, `jcont -b` now does them too.
 
 - **Real literals out of range.**
   `icont` accepts `1e400`, and the program then computes with a wrong
-  value (1.0, with Icon 9.5.25a).  Jcon rejects the literal.
+  value (1.0, with Icon 9.5.25a).  This translator rejects the literal.
 - **Messages.**  The two reject the same programs, but for an error of
-  syntax Jcon's message is usually worded differently, and Jcon stops
+  syntax this translator's message is usually worded differently, and it stops
   at the first error where `icont` goes on to report others.
   The messages of the preprocessor are the same.
 - **Where `$include` looks.**  Both look in the current directory, the
@@ -166,10 +162,10 @@ Since the aim is the same ucode, `jcont -b` now does them too.
   `icont` then also looks in the library of its own installation.
 - **Limits.**  Deeply nested programs reach different limits: the parser
   stack of `icont`, and the evaluation stack of the Icon system that
-  runs Jcon's translator.
+  runs this translator.
 - **Several files at once.**  `icont -c a.icn b.icn` can leave out the
   first line record of the second file, if it has the same line and
-  column as the last of the first.  `jcont` translates each file by
+  column as the last of the first.  `iconf` translates each file by
   itself.
 
 Nothing is known to differ beyond these.
@@ -199,34 +195,21 @@ None of them is known to be an error.
   takes the string for a set of characters sees no change.
   A reader that relied on the order would; if that matters,
   the revision should go up.
-- **Checks not repeated after the last changes.**
-  The class files generated for the library were compared before and
-  after the first round of changes, and one file differed.
-  That comparison was not repeated after `{}` and `()` were given
-  Icon's meaning in the code generated for Java, so it is not known
-  how many library files that change touches.
-  Nor was the comparison of preprocessed text with `icont -E` repeated
+- **A check not repeated after the last changes.**
+  The comparison of preprocessed text with `icont -E` was not repeated
   after the change to cset literals, which did not touch the
   preprocessor.
-  `tools/README.md` says how to run both.
+  `tools/README.md` says how to run it.
 - **One version, one system.**
   Everything was compared with Icon 9.5.25a on macOS.
   At least one thing that was copied depends on the system: that the
   character 255 ends a file follows from characters being signed in C
   there.  An `icont` built where they are unsigned would presumably
-  not do it, and Jcon now always does.
+  not do it, and this translator always does.
 - **Predefined symbols depend on what runs the translator.**
-  `jcont -b` predefines what follows from the `&features` of the Icon
-  system that runs the translator.  When that is Jcon itself (the
-  translator built with `make jj`), the features are Jcon's, and an
-  `$ifdef` could choose differently than `icont` would.
-- **What was copied applies to all of Jcon.**
-  The preprocessor, the lexical analyzer and the parser are shared, so
-  the code generated for Java also follows `icont` in its oddities:
-  a comment at the left margin that starts with `#line` must give a
-  number, a NUL joins lines, `{}` vanishes, and so on.
-  A program that Jcon once accepted, or ran one way, may now behave
-  differently, though only as Icon always treated it.
+  They follow from the `&features` of the Icon system that runs the
+  translator.  If that is not the system the program is compiled for, an
+  `$ifdef` could choose differently than it should.
 - **The limits of the evidence.**
   The random files come from a generator written for this work, whose
   grammar holds what its author thought to try; the library is real
@@ -246,4 +229,4 @@ None of them is known to be an error.
   The undocumented `$ITRACE` directive is gone.
 - **The differences that remain**, listed above, are choices and could
   be made otherwise: above all the real literal out of range, which
-  Jcon rejects and `icont` accepts.
+  this translator rejects and `icont` accepts.

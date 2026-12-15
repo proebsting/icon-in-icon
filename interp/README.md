@@ -6,9 +6,9 @@
 > see [What it does not do](#what-it-does-not-do) below.
 
 This directory holds an interpreter for Icon that is itself an Icon
-program.  It walks the syntax tree that the Jcon translator's front end
+program.  It walks the syntax tree that the translator's front end
 (`../tran`: lexer, parser, `ast_sem`) builds and decorates.  It is built
-with `icont` and run by Icon; it does not use the Jcon run-time system.
+with `icont` and run by Icon.
 
 It has two uses.
 
@@ -28,7 +28,7 @@ defining procedures in the text, and letting the text use chosen globals
 of the program.  The header of `ieval.icn` lists the procedures.
 
 And it runs whole programs, which checks the front end's decorated tree
-by a second route: Jcon generates code from the tree by way of the
+by a second route: `irgen` generates code from the tree by way of the
 intermediate representation, and this interprets the tree directly.
 
 ```sh

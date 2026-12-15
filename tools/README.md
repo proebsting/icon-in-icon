@@ -26,24 +26,24 @@ several at once.  A whole run takes some tens of minutes.
 ## What a change did to the generated code
 
 ```
-translate.sh TAG FILE.icn [JTRAN [old]]
+translate.sh TAG FILE.icn [ITRAN]
 compare.sh TAG1 TAG2
 ```
 
-`translate.sh` writes the ucode and the class files (optimized, and not
-optimized with all `-f` features) of one file under `$WORK/TAG`.  Do it
+`translate.sh` writes the ucode and the IR (optimized, and not
+optimized with error conversion) of one file under `$WORK/TAG`.  Do it
 with the translator before the change and with the one after, then
 compare:
 
 ```sh
-cp bin/jtran /somewhere/before          # before making the change
+cp bin/itran /somewhere/before          # before making the change
 xargs -P 8 -n 1 tools/translate.sh before <$WORK/files.txt
 # ... change the translator and build it ...
 xargs -P 8 -n 1 tools/translate.sh after <$WORK/files.txt
 tools/compare.sh before after
 ```
 
-`translate.sh` takes the translator from `bin/jtran` unless one is
+`translate.sh` takes the translator from `bin/itran` unless one is
 named, so the first run must be made before the change, or with a saved
 copy:
 
@@ -54,8 +54,8 @@ xargs -P 8 -n 1 -I F tools/translate.sh before F /somewhere/before
 A change that is not meant to alter the generated code should leave
 every file identical.  The files are compared byte for byte, which the
 translator allows because its output does not depend on the time or the
-place of the run.  Add the argument `old` for a translator that predates
-the `ast_sem` phase, such as the one of the 2014 distribution.
+place of the run.  (The names and serial numbers of labels are part of
+the IR, so a change to how many labels are made shows everywhere.)
 
 
 ## JSON round trips
@@ -71,8 +71,8 @@ awk '{print $2}' $WORK/rt.log | sort | uniq -c
 
 For one file, this checks that the syntax tree (plain and decorated) and
 the IR (optimized and not) are unchanged by being written as JSON and
-read back, and that the code generated from what was read is the code
-generated directly.  Each line of output is a name and "ok", or the
+read back, and that the IR and the ucode made from what was read are
+those made directly.  Each line of output is a name and "ok", or the
 checks that failed; the script's header lists them.  Seven of the 956
 files do not parse and are reported as SKIP.
 
@@ -113,8 +113,8 @@ waiting things a `Cut` names are those that began last, and nothing
 begins again while it is waiting.  It also checks that each chunk is
 always reached with the same things waiting, apart from what was
 waiting when its innermost join was delivered to.  A back end that
-keeps suspended invocations on a stack relies on this; `proto/seq` is
-one.  It reads `joincheck.py`.
+keeps suspended invocations on a stack relies on this.
+It reads `joincheck.py`.
 
 
 ## The rval of a Var
@@ -150,9 +150,9 @@ that no MoveLabel or IndirectGoto is in the file.  Its header gives the
 details.
 
 A change to the code that `irgen.icn` generates for control structures
-changes the class files, so `translate.sh` and `compare.sh` cannot vouch
-for it.  What can: the test suite in its three modes, these two checkers
-over the library, and `compare.sh` used only to see that the same files
+changes the IR, so `translate.sh` and `compare.sh` cannot vouch
+for it.  What can: running the test suite through a back end that
+executes the IR, these checkers over the library, and `compare.sh` used only to see that the same files
 translate.
 
 
@@ -162,8 +162,8 @@ translate.
 python3 -I tools/validate.py SCHEMA FILE.json...
 ```
 
-Validates files against `tran/jcon-ast.schema.json` or
-`tran/jcon-ir.schema.json` with the Python package `jsonschema`, as an
+Validates files against `tran/icon-ast.schema.json` or
+`tran/icon-ir.schema.json` with the Python package `jsonschema`, as an
 independent check on the schemas and on `test/schemachk.icn`, the
 checker that the test suite uses.  The package must be installed; a
 virtual environment will do:
@@ -172,7 +172,7 @@ virtual environment will do:
 python3 -m venv /somewhere/venv
 /somewhere/venv/bin/pip install jsonschema
 find $WORK/rt -name 'ir*.json' | xargs /somewhere/venv/bin/python -I \
-    tools/validate.py tran/jcon-ir.schema.json
+    tools/validate.py tran/icon-ir.schema.json
 ```
 
 

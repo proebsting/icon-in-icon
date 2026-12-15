@@ -2,7 +2,7 @@
 
 #  test of random selection
 #  (sets and tables are commented out because
-#   v9 and jcon select different elements)
+#   different implementations select different elements)
 
 record r10(a,b,c,d,e,f,g,h,i,j)
 
