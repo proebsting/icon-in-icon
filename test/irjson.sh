@@ -41,6 +41,26 @@ cmp $T.opt.json $T.again.json && echo "unopt: optimized as if never written"
 $ITRAN json_ir $T.opt.json : optim -O : ir_json -out:$T.again.json
 cmp $T.opt.json $T.again.json && echo "opt: not optimized twice"
 
+# "suspends" is of the code as it is written: the optimizer removes the
+# suspend of "gone", which cannot be reached, but not that of "kept"
+cat >$T.s.icn <<'EOF'
+procedure gone()
+   return 1
+   suspend 2
+end
+procedure kept()
+   suspend 2
+end
+EOF
+for o in "-P" ""; do
+    $ICONF $o -i $T.s.icn
+    echo "suspends${o:+ ($o)}:" \
+        `grep -o '"name":"[gk][a-z]*","paramList\|"suspends":[a-z0-9]*' $T.s.json |
+            sed 's/"name":"//; s/",.*//; s/"suspends"://'`
+done
+$ITRAN json_ir $T.s.json : ir_json -out:$T.again.json
+cmp $T.s.json $T.again.json && echo "suspends: unchanged by reading and writing"
+
 # documents that are refused
 sed 's/"version":1,/"version":2,/' $T.opt.json >$T.bad1.json
 try 'another version' $ITRAN json_ir $T.bad1.json

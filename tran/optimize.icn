@@ -486,6 +486,8 @@ procedure optim(irgen, flagList)
 	        }
 	        p.codeList := L
 	        p.optimized := 1
+	        # a suspend that cannot be reached is gone
+	        p.suspends := ir_suspends(L) | &null
             }
 	    suspend p
         }

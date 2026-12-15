@@ -4,6 +4,9 @@ opt: unchanged by reading and writing
 unopt: unchanged by reading and writing
 unopt: optimized as if never written
 opt: not optimized twice
+suspends (-P): gone 1 kept 1
+suspends: gone null kept 1
+suspends: unchanged by reading and writing
 another version:
 unsupported version 2
 an unknown member:
