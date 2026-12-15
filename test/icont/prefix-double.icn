@@ -1,4 +1,4 @@
-# The other doubled prefix operators.  ++x applies + twice; Jcon applied
+# The other doubled prefix operators.  ++x applies + twice; This translator once applied
 # it once.  ||x and |||x are a single repeated alternation.
 procedure main()
    a := ++x

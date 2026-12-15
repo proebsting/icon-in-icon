@@ -1,4 +1,4 @@
-# No semicolon goes before "^:=" at the start of a line.  Jcon put one
+# No semicolon goes before "^:=" at the start of a line.  This translator once put one
 # there and then rejected the program.
 procedure main()
    a

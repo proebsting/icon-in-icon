@@ -1,4 +1,4 @@
-# An unknown keyword is an error.  Jcon did not check when generating
+# An unknown keyword is an error.  This translator once did not check when generating
 # ucode.
 procedure main()
    a := &foo

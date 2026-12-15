@@ -2,7 +2,7 @@
 #
 #  json_ir begins a pipeline in place of everything up to ast2ir or optim:
 #
-#	json_ir [FILE] : optim -O : bc_File ...
+#	json_ir [FILE] : optim -O : ...
 #
 #  It reads the document that ir_json wrote (see ir_json.icn for the
 #  format) from FILE or standard input and produces the IR.  The optimizer
@@ -39,8 +39,8 @@ procedure json_ir(dummy, args)
     }
     text := &null
     type(doc) == "table" | json_error("the document is not an object")
-    doc["format"] === "jcon-ir" |
-        json_error("the document's format is not \"jcon-ir\"")
+    doc["format"] === "icon-ir" |
+        json_error("the document's format is not \"icon-ir\"")
     doc["version"] === ir_format_version() |
         json_error("unsupported version " || image(doc["version"]))
     n := 0
@@ -62,9 +62,9 @@ procedure json_ir(dummy, args)
     }
 end
 
-#  Make the labels of the document.  The Jcon code generator lays out code
-#  in an order that depends on the serial numbers of the label records, so
-#  each label is given the serial number it had when it was written, where
+#  Make the labels of the document.  The optimizer leaves the chunks of
+#  a procedure in an order that depends on the serial numbers of the label
+#  records, so each label is given the serial number it had when it was written, where
 #  that is recorded and still possible.
 procedure json_ir_make_labels(doc)
     local found, L, v, r, s, want

@@ -2,8 +2,8 @@
 #
 #  Icon takes {} and () for an expression that was left out, so that
 #  they vanish where leaving one out has a meaning.  That is a dubious
-#  thing to do, but Jcon does the same, to agree with Icon.
-#  (See "Empty Braces and Parentheses" in doc/diffs.md.)
+#  thing to do, but this front end does the same, to agree
+#  with Icon.  (See doc/icont.md.)
 
 procedure main()
    local x

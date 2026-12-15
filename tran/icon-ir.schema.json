@@ -1,11 +1,11 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Jcon intermediate representation",
- "description": "The intermediate representation of one Icon source file, as written by \"jcont -i\" or the ir_json phase of the Jcon translator and read by json_ir. Each procedure is a set of labeled chunks of instructions. tran/ir.icn defines the records, tran/ir_json.icn the JSON form and the rule for version and revision, and the README the invocation sites and the joins. This file is maintained by hand.",
+ "title": "Icon intermediate representation",
+ "description": "The intermediate representation of one Icon source file, as written by \"iconf -i\" or the ir_json phase of the translator and read by json_ir. Each procedure is a set of labeled chunks of instructions. tran/ir.icn defines the records, tran/ir_json.icn the JSON form and the rule for version and revision, and doc/ir.md the invocation sites and the joins. This file is maintained by hand.",
  "type": "object",
  "properties": {
   "format": {
-   "const": "jcon-ir"
+   "const": "icon-ir"
   },
   "version": {
    "const": 1,
@@ -119,7 +119,7 @@
     },
     "serial": {
      "type": "integer",
-     "description": "the Jcon translator's own number for the label, which only json_ir uses (see tran/ir_json.icn); other readers should ignore it and other writers may omit it"
+     "description": "the translator's own number for the label, which only json_ir uses (see tran/ir_json.icn); other readers should ignore it and other writers may omit it"
     }
    },
    "required": [

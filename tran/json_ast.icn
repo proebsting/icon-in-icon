@@ -56,8 +56,8 @@ procedure json_ast(dummy, args)
         pos(0) | json_syntax("text follows the document")
     }
     type(doc) == "table" | json_error("the document is not an object")
-    doc["format"] === "jcon-ast" |
-        json_error("the document's format is not \"jcon-ast\"")
+    doc["format"] === "icon-ast" |
+        json_error("the document's format is not \"icon-ast\"")
     doc["version"] === ast_format_version() |
         json_error("unsupported version " || image(doc["version"]))
     n := 0

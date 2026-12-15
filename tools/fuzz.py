@@ -94,7 +94,7 @@ def decl(i):
     if k < .28: return 'invocable ' + R.choice(['all','"foo"','"+":2','"p","q":1','"||", "write"']) + '\n'
     return proc(i)
 PP = ['$define FOO 1\n', '$define BAR "s"\n', '$define FOO x + y\n', '$undef FOO\n', '$ifdef FOO\n', '$ifndef BAR\n', '$else\n', '$endif\n',
-      '$ifdef _UNIX\n', '$ifdef _JAVA\n', '$ifndef _V9\n', '$line 100\n', '$line 5 "zz.icn"\n', '#line 40 "w.icn"\n', '#line 9\n', '# comment\n',
+      '$ifdef _UNIX\n', '$ifdef _ASCII\n', '$ifndef _V9\n', '$line 100\n', '$line 5 "zz.icn"\n', '#line 40 "w.icn"\n', '#line 9\n', '# comment\n',
       '$error boo\n', '$include "nofile"\n', '$ define FOO 1\n', '$define a b\n', '$define b a\n', '$define main main\n', '$define x(y) 1\n', '$bogus\n',
       '$ifdef\n', '$endif junk\n', '$define e5 q\n', '$define rFF q\n', '$define FOO "a # b" # c\n', '$define FOO \'x\n', '#lines\n', '  $define FOO 2\n']
 def program():

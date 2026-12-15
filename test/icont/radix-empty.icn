@@ -1,4 +1,4 @@
-# A radix literal needs a digit.  Jcon accepted "16r".
+# A radix literal needs a digit.  This translator once accepted "16r".
 procedure main()
    a := 16r
    b := 3

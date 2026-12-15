@@ -1,5 +1,5 @@
 # Constants are told apart by how they are written: 1.0 and 1.00 are
-# two, as are 'ab' and 'ba'.  Jcon merged them.
+# two, as are 'ab' and 'ba'.  This translator once merged them.
 procedure main()
    a := [1.0, 1.00, 1., 1e0, 1.0]
    b := ['ab', 'ba', 'aab', 'ab']

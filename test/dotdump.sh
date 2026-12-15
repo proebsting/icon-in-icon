@@ -8,8 +8,7 @@
 
 rm -f dotdump.out
 set -e
-export BLKSIZE=6000000 STRSIZE=1000000 COEXPSIZE=1000000
-../bin/jtran preproc dotdump.icn : yylex : parse : ast_sem : ast2ir : \
+$ITRAN preproc dotdump.icn : yylex : parse : ast_sem : ast2ir : \
     optim -O : dot_File >dotdump.dot
 (
 grep -c '^digraph ' dotdump.dot

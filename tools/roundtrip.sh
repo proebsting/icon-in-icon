@@ -11,9 +11,10 @@
 #		write, read, write
 #	redecorate
 #		decorating the tree that was read gives the decorated tree
-#	classes-plain, classes-sem, ucode1, ucode2
-#		code generated from the tree that was read is the code
-#		generated directly
+#	ir-plain, ir-sem, ucode1, ucode2
+#		the optimized IR made from each tree that was read, and the
+#		ucode from the decorated one, are those made directly
+#		(but for the names of labels: see labels.awk)
 #		(ucode1 is expected to fail for a file that has p{e1,e2}
 #		or a call of {} or (): icont places a line and column
 #		record at the comma of the one, and generates other code
@@ -23,12 +24,9 @@
 #	ir-roundtrip, irP-roundtrip
 #		the optimized and the unoptimized IR are unchanged by
 #		write, read, write
-#	classes-ir
-#		class files from the optimized IR that was read are those
-#		generated directly
-#	classes-irP
-#		so are those from the unoptimized IR, optimized after
-#		reading
+#	ir-late
+#		the unoptimized IR, optimized after reading, is the IR
+#		optimized directly
 #
 #  plain.json and sem.json are left for validate.py, ir.json and irP.json
 #  for sitecheck.py, joincheck.py and validate.py.
@@ -38,48 +36,51 @@ f=$1
 b=$(basename "$f" .icn)
 n=$(name "$f")
 O=$WORK/rt/$n
-J=$JTRAN
-mkdir -p "$O/direct" "$O/viajson" "$O/viasem" "$O/viair" "$O/viairP"
+I=$ITRAN
+mkdir -p "$O"
 cd "$(dirname "$f")"
 front="preproc $b.icn : yylex : parse"
-bc="bc_File -class:l\$$b"
-if ! $J $front : ast_json -out:"$O/plain.json" 2>"$O/err"; then
+if ! $I $front : ast_json -out:"$O/plain.json" 2>"$O/err"; then
     echo "$n SKIP (does not parse)"
     exit 0
 fi
 r=""
-$J $front : ast_sem : ast_json -pretty -out:"$O/sem.json" 2>>"$O/err"
-$J json_ast "$O/plain.json" : ast_json -out:"$O/plain2.json" 2>>"$O/err"
-$J json_ast "$O/sem.json" : ast_json -pretty -out:"$O/sem2.json" 2>>"$O/err"
-$J json_ast "$O/plain.json" : ast_sem : ast_json -pretty -out:"$O/sem3.json" 2>>"$O/err"
-cmp -s "$O/plain.json" "$O/plain2.json" || r="$r plain-roundtrip"
-cmp -s "$O/sem.json" "$O/sem2.json" || r="$r sem-roundtrip"
-cmp -s "$O/sem.json" "$O/sem3.json" || r="$r redecorate"
-rm -f "$O/plain2.json" "$O/sem2.json" "$O/sem3.json"
+# same FILE1 FILE2 CHECK -- note CHECK as failed unless the files agree
+same() {
+    cmp -s "$O/$1" "$O/$2" || r="$r $3"
+}
 
-$J $front : ast_sem : ast2ir : optim -O : ir_json -out:"$O/ir.json" : \
-    $bc -dir:"$O/direct/" >/dev/null 2>>"$O/err"
-$J json_ast "$O/plain.json" : ast_sem : ast2ir : optim -O : \
-    $bc -dir:"$O/viajson/" >/dev/null 2>>"$O/err"
-$J json_ast "$O/sem.json" : ast2ir : optim -O : \
-    $bc -dir:"$O/viasem/" >/dev/null 2>>"$O/err"
-diff -rq "$O/direct" "$O/viajson" >/dev/null 2>&1 || r="$r classes-plain"
-diff -rq "$O/direct" "$O/viasem" >/dev/null 2>&1 || r="$r classes-sem"
+$I $front : ast_sem : ast_json -pretty -out:"$O/sem.json" 2>>"$O/err"
+$I json_ast "$O/plain.json" : ast_json -out:"$O/plain2.json" 2>>"$O/err"
+$I json_ast "$O/sem.json" : ast_json -pretty -out:"$O/sem2.json" 2>>"$O/err"
+$I json_ast "$O/plain.json" : ast_sem : ast_json -pretty -out:"$O/sem3.json" 2>>"$O/err"
+same plain.json plain2.json plain-roundtrip
+same sem.json sem2.json sem-roundtrip
+same sem.json sem3.json redecorate
 
-$J $front : ast_sem : u_gen_File -out:"$O/ud" >/dev/null 2>>"$O/err"
-$J json_ast "$O/sem.json" : u_gen_File -out:"$O/uj" >/dev/null 2>>"$O/err"
-cmp -s "$O/ud.u1" "$O/uj.u1" || r="$r ucode1"
-cmp -s "$O/ud.u2" "$O/uj.u2" || r="$r ucode2"
+$I $front : ast_sem : ast2ir : optim -O : ir_json -out:"$O/ir.json" 2>>"$O/err"
+$I json_ast "$O/plain.json" : ast_sem : ast2ir : optim -O : \
+    ir_json -out:"$O/ir2.json" 2>>"$O/err"
+$I json_ast "$O/sem.json" : ast2ir : optim -O : \
+    ir_json -out:"$O/ir3.json" 2>>"$O/err"
+for x in ir ir2 ir3; do
+    awk -f "$ROOT/tools/labels.awk" "$O/$x.json" >"$O/$x.lab"
+done
+same ir.lab ir2.lab ir-plain
+same ir.lab ir3.lab ir-sem
 
-$J json_ir "$O/ir.json" : optim -O : ir_json -out:"$O/ir2.json" : \
-    $bc -dir:"$O/viair/" >/dev/null 2>>"$O/err"
-cmp -s "$O/ir.json" "$O/ir2.json" || r="$r ir-roundtrip"
-diff -rq "$O/direct" "$O/viair" >/dev/null 2>&1 || r="$r classes-ir"
-$J $front : ast_sem : ast2ir : ir_json -out:"$O/irP.json" 2>>"$O/err"
-$J json_ir "$O/irP.json" : ir_json -out:"$O/irP2.json" : optim -O : \
-    $bc -dir:"$O/viairP/" >/dev/null 2>>"$O/err"
-cmp -s "$O/irP.json" "$O/irP2.json" || r="$r irP-roundtrip"
-diff -rq "$O/direct" "$O/viairP" >/dev/null 2>&1 || r="$r classes-irP"
-rm -f "$O/ir2.json" "$O/irP2.json"
+$I $front : ast_sem : u_gen_File -out:"$O/ud" >/dev/null 2>>"$O/err"
+$I json_ast "$O/sem.json" : u_gen_File -out:"$O/uj" >/dev/null 2>>"$O/err"
+same ud.u1 uj.u1 ucode1
+same ud.u2 uj.u2 ucode2
 
-echo "$n ${r:-ok} classes=$(ls "$O/direct" | wc -l | tr -d ' ')"
+$I json_ir "$O/ir.json" : optim -O : ir_json -out:"$O/ir4.json" 2>>"$O/err"
+$I $front : ast_sem : ast2ir : ir_json -out:"$O/irP.json" 2>>"$O/err"
+$I json_ir "$O/irP.json" : ir_json -out:"$O/irP2.json" : optim -O : \
+    ir_json -out:"$O/ir5.json" 2>>"$O/err"
+same ir.json ir4.json ir-roundtrip
+same irP.json irP2.json irP-roundtrip
+same ir.json ir5.json ir-late
+(cd "$O" && rm -f plain2.json sem[23].json ir[2345].json irP2.json *.lab)
+
+echo "$n ${r:-ok}"

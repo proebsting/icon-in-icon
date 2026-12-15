@@ -1,4 +1,4 @@
-# "suspend do e" is not allowed.  Jcon accepted it.
+# "suspend do e" is not allowed.  This translator once accepted it.
 procedure main()
    suspend do x
 end

@@ -43,7 +43,7 @@ quirk-else: same (identical ucode)
 quirk-list: same (identical ucode)
 radix-empty: same (both reject)
 radix-forms: same (identical ucode)
-real-range: DIFFERENT: icont accepts, jcont rejects
+real-range: DIFFERENT: icont accepts, iconf rejects
 redeclared: same (both reject)
 section-empty: same (both reject)
 semicolon-caret: same (identical ucode)

@@ -1,5 +1,5 @@
 # Escapes are recognized in either case: "\N" is a newline, as "\n" is.
-# Jcon took the upper-case ones for the letters themselves.
+# This translator once took the upper-case ones for the letters themselves.
 procedure main()
    write(image("\B\D\E\F\L\N\R\T\V"))
    write(image("\b\d\e\f\l\n\r\t\v"))

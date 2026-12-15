@@ -1,6 +1,6 @@
 #  varcheck.py FILE.json... -- check the "rval" of Var instructions
 #
-#  Each file is IR written by "jcont -i" or the ir_json phase.  A Var
+#  Each file is IR written by "iconf -i" or the ir_json phase.  A Var
 #  whose rval is set says that the variable's value may be fetched there
 #  (see ir_Var in tran/ir.icn).  For each such Var this follows every
 #  path from it and checks that
@@ -182,8 +182,8 @@ def one(chunks, resumes, live, c, n, tmp, where):
 
 for path in sys.argv[1:]:
     doc = json.load(open(path, encoding='latin-1'))
-    if doc.get('format') != 'jcon-ir':
-        sys.exit(path + ': not jcon-ir')
+    if doc.get('format') != 'icon-ir':
+        sys.exit(path + ': not icon-ir')
     stats['files'] += 1
     for d in doc['declarations']:
         if d['type'] == 'Function':

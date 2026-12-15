@@ -1,8 +1,8 @@
 #  ieval.icn -- an interpreter for Icon, written in Icon, for programs
 #  that want to evaluate Icon source text while they run
 #
-#  The interpreter walks the syntax tree that the Jcon translator's front
-#  end (tran/: lexer, parser, ast_sem) builds and decorates.  doc/eval.md
+#  The interpreter walks the syntax tree that the front end (tran/:
+#  lexer, parser, ast_sem) builds and decorates.  doc/eval.md
 #  describes its use; iconi.icn runs a whole program with it.
 #
 #  THE PROCEDURES FOR A PROGRAM TO CALL
@@ -929,13 +929,12 @@ procedure ev_evalg(p, env, force)
                   "[+:]": c[i+:j]
                   "[-:]": c[i-:j]
                   }
-            else if i := ev_posn(i, *c) then {
-               j := case p.op of {
-                  "[:]":  ev_posn(j, *c)
-                  "[+:]": i + j
-                  "[-:]": i - j
-                  } | fail
-               (1 <= j <= *c + 1) | fail
+            # x[i+:j] is x[i:i+j], where i+j may be a nonpositive position
+            else if (j := ev_posn(case p.op of {
+                           "[:]":  j
+                           "[+:]": i + j
+                           "[-:]": i - j
+                           }, *c)) & (i := ev_posn(i, *c)) then {
                if i > j then i :=: j
                if c[i:j] then suspend ev_Sub(a, i, j)
                }

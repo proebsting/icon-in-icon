@@ -1,4 +1,4 @@
-# Vertical tab, form feed and carriage return are white space.  Jcon
+# Vertical tab, form feed and carriage return are white space.  This translator once
 # rejected the vertical tab.
 procedure main()
    a := 1

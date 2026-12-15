@@ -10,7 +10,7 @@
 #
 #  The document:
 #
-#	{"format":"jcon-ir","version":1,"revision":1,
+#	{"format":"icon-ir","version":1,"revision":1,
 #	 "source_file":"name.icn",
 #	 "declarations":[ ... ]}
 #
@@ -32,10 +32,10 @@
 #  should.
 #
 #  Whether an operation has a "failLabel" depends on how the IR was made.
-#  As "jcont -i" makes it, operations that fail only when a run-time
+#  As "iconf -i" makes it, operations that fail only when a run-time
 #  error is converted to failure (arithmetic, concatenation and the
 #  like) have none.  A code generator that supports &error needs IR made
-#  with "jcont -fd -i", which keeps those labels; see "Failure" in
+#  with "iconf -fd -i", which keeps those labels; see "Failure" in
 #  ir.icn.
 #
 #  Values:
@@ -51,11 +51,12 @@
 #  A Label is identified by its "value", a name that is unique in the
 #  document.  A Tmp is identified by its "name", and a Site, a Join or a
 #  Flag by its "id", within one Function.  A Label also has a "serial", which is
-#  the Jcon translator's own number for it.  The order in which Jcon lays
-#  out the code it generates depends on that number, and json_ir uses it to
-#  make Jcon generate exactly the class files it would have without the
-#  JSON step.  It means nothing else: other readers should ignore it, and
-#  a writer of new IR may leave it out.
+#  the translator's own number for it.  The order in which the optimizer
+#  leaves the chunks of a procedure depends on that number, and json_ir
+#  uses it so that IR that was written and read back is optimized to
+#  exactly what it would have been without the JSON step.  It means
+#  nothing else: other readers should ignore it, and a writer of new IR
+#  may leave it out.
 #
 #  The text has a line for each declaration, chunk and instruction.
 
@@ -93,7 +94,7 @@ procedure ir_json(irgen, flagList)
 end
 
 procedure ir_json_header()
-    return "{\"format\":\"jcon-ir\",\"version\":" || ir_format_version() ||
+    return "{\"format\":\"icon-ir\",\"version\":" || ir_format_version() ||
            ",\"revision\":" || ir_format_revision() || ",\"source_file\":" ||
            ir_json_value(preproc_main_filename) || ",\"declarations\":["
 end

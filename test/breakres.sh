@@ -1,9 +1,16 @@
 #!/bin/sh
 #
-#  special test of break as an operand, compiled without the optimizer
+#  special test of break as an operand: the IR generator must accept it,
+#  with and without the optimizer, and the program must run as ucode
 
-rm -f breakres.out
+T=breakrestmp
+rm -f $T.* breakres.out
 set -e
-$JCONT $JCOPT -P breakres.icn
-./breakres </dev/null >breakres.out
+cp breakres.icn $T.icn
+$ICONF -i $T.icn
+$ICONF -P -i $T.icn
+$ICONF -b $T.icn
+icont -s -o $T.exe $T.u2
+./$T.exe </dev/null >breakres.out
+rm -f $T.*
 cmp breakres.std breakres.out

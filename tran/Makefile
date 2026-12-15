@@ -1,20 +1,11 @@
-#  jcon/tran/Makefile -- for building the Jcon translator and linker
+#  tran/Makefile -- for building the translator
 #
-#  To build translator and linker:	make
-#  To build them using Jcon:		make jj
-#  To benchmark the two versions:	make bmark
-
+#  To build it, and put it in ../bin:	make
 
 ICONT = icont -u -s
-JCONT = ../bin/jcont -s
 
-.SUFFIXES: .icn .u2 .zip
+.SUFFIXES: .icn .u2
 .icn.u2:	; $(ICONT) -c $<
-.icn.zip:	; $(JCONT) -c $<
-
-
-BASESRC = \
-	dump.icn
 
 LEXSRC = \
 	do_ops.icn \
@@ -28,97 +19,44 @@ PARSESRC = \
 	json_ast.icn \
 	parse.icn
 
-IRGENSRC = \
+IRSRC = \
 	ir.icn \
 	ir_json.icn \
 	json_ir.icn \
-	irgen.icn
+	irgen.icn \
+	optimize.icn
 
-CODEGENSRC = \
-	gen_bc.icn \
-	gen_symbolic.icn \
-	gen_dot.icn \
+OUTSRC = \
 	gen_ucode.icn \
-	optimize.icn \
-	lower.icn \
-	interface.icn \
-	bytecode.icn 
+	gen_symbolic.icn \
+	gen_dot.icn
 
-TRANSRC = $(BASESRC) \
+TRANSRC = \
+	dump.icn \
 	$(LEXSRC)  \
 	$(PARSESRC) \
-	$(IRGENSRC) \
-	$(CODEGENSRC) \
-	jtran_main.icn
-
-LINKSRC = \
-	linker.icn \
-	bytecode.icn
+	$(IRSRC) \
+	$(OUTSRC) \
+	itran_main.icn
 
 TRANOBJ = $(TRANSRC:.icn=.u2)
-LINKOBJ = $(LINKSRC:.icn=.u2)
-
-TRANZIP = $(TRANSRC:.icn=.zip)
-LINKZIP = $(LINKSRC:.icn=.zip)
 
 
-# usual versions built by icont
+all:	../bin/itran
 
-all:	jtran jlink
-
-jtran:	$(TRANOBJ)
-	$(ICONT) -o jtran $(TRANOBJ)
-	cp jtran ../bin
-
-jlink:	$(LINKOBJ)
-	$(ICONT) -o jlink $(LINKOBJ)
-	cp jlink ../bin
+../bin/itran:	$(TRANOBJ)
+	$(ICONT) -o itran $(TRANOBJ)
+	mv itran ../bin/itran
 
 
-# versions built by Jcon (not built by default)
-
-jj:	jjtran jjlink
-
-jjtran:	$(TRANZIP)
-	$(JCONT) -o jjtran $(TRANZIP)
-	cp jjtran ../bin
-
-jjlink:	$(LINKZIP)
-	$(JCONT) -o jjlink $(LINKZIP)
-	cp jjlink ../bin
-
-
-# benchmarking
-
-BSRC = irgen.icn
-ARGS = preproc $(BSRC) : yylex : parse : ast_sem : ast2ir : \
-	bc_File -O -class:'l$$$(BSRC:.icn=)' -dir:./tmp/
-
-bmark:	jtran jjtran
-	test -d tmp || mkdir tmp
-	rm -rf tmp/*
-	BLKSIZE=6000000 STRSIZE=1000000 COEXPSIZE=50000 time ./jtran $(ARGS)
-	rm -rf tmp/*
-	time ./jjtran $(ARGS)
-
-
-# programs that build programs
-
-oplexgen: oplexgen.icn
-	$(ICONT) -o oplexgen oplexgen.icn
-
-interfacegen: interfacegen.icn
-	$(ICONT) -o interfacegen interfacegen.icn
-
-interface.icn: interfacegen
-	./interfacegen > interface.icn
+# do_ops.icn is generated
 
 do_ops.icn: oplexgen
 	./oplexgen > do_ops.icn
 
+oplexgen: oplexgen.icn
+	$(ICONT) -o oplexgen oplexgen.icn
 
-#  cleanup
 
 clean:
-	rm -rf *.u[12] *.zip tmp do_ops.icn interface.icn 
-	rm -rf jtran jjtran jlink jjlink interfacegen oplexgen
+	rm -f *.u[12] do_ops.icn oplexgen itran ../bin/itran

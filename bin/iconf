@@ -1,0 +1,126 @@
+#!/bin/sh
+#
+#  iconf -- the front end of an Icon compiler, for one or more files
+#
+#  usage:  iconf -a | -A | -b | -i | -E  [-Ps] [-f flags] file...
+#
+#     file:	filename.icn	Icon source code
+#		filename.json	syntax tree from -a or -A, for -b or -i
+#			(-i writes the IR over it)
+#
+#  What to produce (one of these):
+#
+#     -a	write abstract syntax tree as JSON to filename.json
+#     -A	like -a, but decorate the tree with semantic information first
+#     -b	write ucode, as icont -c does, to filename.u1 and filename.u2
+#     -i	write intermediate representation as JSON to filename.json
+#     -E	preprocess only, to standard output
+#
+#  Other options:
+#
+#     -f d	for -i: allow for error conversion (&error), so that every
+#		operation that can fail says where failure goes; -fa, -fe
+#		and -fn do the same
+#     -P	for -i: pessimize: don't optimize
+#     -s	silent: do not name the files as they are translated
+#     -h	print this usage message and exit
+#
+#  The exit status is 0 if all the files were translated without error.
+
+# determine installed directory
+SCRIPT=`command -v "$0"`
+IDIR=`dirname "$SCRIPT"`
+ITRAN="$IDIR/itran"
+
+usage() {		# print header above, and exit
+    sed -n '
+       1,3d
+       /^$/q
+       /^[^#]/q
+       s/^#/ /p
+    ' 1>&2 "$SCRIPT"
+    exit 1
+}
+
+#  set reasonably large regions for use by itran
+export BLKSIZE=6000000
+export STRSIZE=1000000
+export COEXPSIZE=1000000
+
+# clear other environment variables that might affect itran
+unset ICONCORE TRACE IPATH NOERRBUF
+unset HEAPSIZE BLOCKSIZE MSTKSIZE QLSIZE
+
+ANNOUNCE=echo
+TARGET=
+OFLAG=-O
+TFLAGS=
+
+target() {		# set the target, of which there can be only one
+    [ -z "$TARGET" ] || usage
+    TARGET=$1
+}
+
+while getopts "aAbihEPsf:" c 2>/dev/null; do
+    case $c in
+	a)	target ast;;
+	A)	target sem;;
+	b)	target ucode;;
+	i)	target ir;;
+	E)	target ppsrc;;
+	f)	TFLAGS="$TFLAGS -f$OPTARG";;
+	P)	OFLAG=;;
+	s)	ANNOUNCE=:;;
+	h)	(usage) 2>&1; exit 0;;
+	*)	usage;;
+    esac
+done
+shift $((OPTIND - 1))
+[ -n "$TARGET" ] && [ $# != 0 ] || usage
+
+# translate one file
+translate() {
+    case $1 in
+	*.json)
+	    BASE=${1%.json}
+	    $ANNOUNCE 1>&2 "$1:"
+	    case $TARGET in
+		ppsrc | ast | sem)
+		    echo 1>&2 "$1: -a, -A, and -E need Icon source"
+		    return 1;;
+	    esac
+	    # the file says whether it is a syntax tree or the IR
+	    if head -c 100 "$1" | grep '"format":"icon-ir"' >/dev/null; then
+		echo 1>&2 "$1: -b and -i need Icon source or a syntax tree"
+		return 1
+	    fi
+	    set -- json_ast "$1"
+	    ;;
+	*)
+	    BASE=${1%.icn}
+	    $ANNOUNCE 1>&2 "$BASE.icn:"
+	    set -- preproc "$BASE.icn"
+	    [ $TARGET = ppsrc ] || set -- "$@" : yylex : parse
+	    ;;
+    esac
+    case $TARGET in
+	ppsrc)	"$ITRAN" "$@" : stdout;;
+	ast)	"$ITRAN" "$@" : ast_json -pretty -out:"$BASE.json";;
+	sem)	"$ITRAN" "$@" : ast_sem : ast_json -pretty -out:"$BASE.json";;
+	ucode)	"$ITRAN" "$@" : ast_sem : u_gen_File -out:"$BASE";;
+	ir)	OUT=$BASE.json
+		# the output takes the place of an input file.json, which must
+		# be there to be read and is kept if there is an error
+		[ $1 = preproc ] || OUT=$BASE.json.tmp
+		"$ITRAN" "$@" : ast_sem : ast2ir $TFLAGS : optim $OFLAG : \
+		    ir_json -out:"$OUT" || { rm -f "$OUT"; return 1; }
+		[ $1 = preproc ] || mv "$OUT" "$BASE.json"
+		;;
+    esac
+}
+
+STATUS=0
+for FNAME; do
+    translate "$FNAME" || STATUS=1
+done
+exit $STATUS

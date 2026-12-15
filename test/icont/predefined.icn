@@ -1,4 +1,5 @@
-# The symbols every icont predefines.  Jcon predefined its own set,
+# The symbols every icont predefines.  This translator once predefined
+# its own set,
 # with _JAVA, when it generated ucode.
 procedure main()
 $ifdef _V9

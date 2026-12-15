@@ -3,15 +3,13 @@
 #  ICONLIB	the root of an Icon source distribution, which has the
 #		directories ipl and tests (required)
 #  WORK		a directory for the results (required)
-#  JCON		the root of this Jcon distribution (default: the parent of
-#		this directory)
 
 : ${ICONLIB:?set ICONLIB to the root of an Icon source distribution}
 : ${WORK:?set WORK to a directory for the results}
-: ${JCON:=$(cd "$(dirname "$0")/.." && pwd)}
-JTRAN=$JCON/bin/jtran
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+ITRAN=$ROOT/bin/itran
 
-# storage regions for jtran, as in bin/jcont, and room for deep trees
+# storage regions for itran, as in bin/iconf, and room for deep trees
 export BLKSIZE=6000000 STRSIZE=1000000 COEXPSIZE=1000000 MSTKSIZE=20000000
 # where $include finds the library's files
 export LPATH="$ICONLIB/ipl/incl $ICONLIB/ipl/gincl"

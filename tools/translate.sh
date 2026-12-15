@@ -1,35 +1,32 @@
 #!/bin/sh
 #
-#  translate.sh TAG FILE.icn [JTRAN [old]]
+#  translate.sh TAG FILE.icn [ITRAN]
 #
 #  Translate one file three ways, into $WORK/TAG/<name>/:
 #	u.u1, u.u2	ucode
-#	cls/		class files, optimized
-#	clsP/		class files, not optimized, with all -f features
-#  with the exit status of each in u.rc, bc.rc and bcP.rc.  The file is
+#	ir.json		IR, optimized
+#	irP.json	IR, not optimized, with error conversion (-fd)
+#  with the exit status of each in u.rc, ir.rc and irP.rc.  The file is
 #  only translated, never run.
 #
-#  JTRAN is the translator to use, by default this distribution's.  Give
-#  "old" as well for a translator from before the ast_sem phase existed.
+#  ITRAN is the translator to use, by default the one in bin.
 #  Translating with two translators under two tags and comparing the
 #  directories (see compare.sh) shows what a change to the translator did
 #  to its output.
 
 . "$(dirname "$0")/env.sh"
-tag=$1 f=$2 J=${3:-$JTRAN}
-sem=": ast_sem"
-[ "$4" = old ] && sem=
+tag=$1 f=$2 I=${3:-$ITRAN}
 b=$(basename "$f" .icn)
 O=$WORK/$tag/$(name "$f")
-mkdir -p "$O/cls" "$O/clsP"
+mkdir -p "$O"
 cd "$(dirname "$f")"
-front="preproc $b.icn : yylex : parse $sem"
-limited 300 "$J" $front : u_gen_File -out:"$O/u" >"$O/u.out" 2>"$O/u.err"
+front="preproc $b.icn : yylex : parse : ast_sem"
+limited 300 "$I" $front : u_gen_File -out:"$O/u" >"$O/u.out" 2>"$O/u.err"
 echo $? >"$O/u.rc"
-limited 300 "$J" $front : ast2ir : optim -O : \
-    bc_File -class:l\$$b -dir:"$O/cls/" >"$O/bc.out" 2>"$O/bc.err"
-echo $? >"$O/bc.rc"
-limited 300 "$J" $front : ast2ir -fa : optim : \
-    bc_File -fa -class:l\$$b -dir:"$O/clsP/" >"$O/bcP.out" 2>"$O/bcP.err"
-echo $? >"$O/bcP.rc"
+limited 300 "$I" $front : ast2ir : optim -O : \
+    ir_json -out:"$O/ir.json" >"$O/ir.out" 2>"$O/ir.err"
+echo $? >"$O/ir.rc"
+limited 300 "$I" $front : ast2ir -fd : \
+    ir_json -out:"$O/irP.json" >"$O/irP.out" 2>"$O/irP.err"
+echo $? >"$O/irP.rc"
 exit 0

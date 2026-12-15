@@ -1,6 +1,6 @@
 #  validate.py SCHEMA FILE.json... -- validate JSON files against a schema
 #
-#  SCHEMA is tran/jcon-ast.schema.json or tran/jcon-ir.schema.json.  This
+#  SCHEMA is tran/icon-ast.schema.json or tran/icon-ir.schema.json.  This
 #  needs the Python package "jsonschema"; the test suite has a checker of
 #  its own (test/schemachk.icn) that does not.  Run with "python3 -I" from
 #  an environment that has the package.  The exit status is 1 if a file

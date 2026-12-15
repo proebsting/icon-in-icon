@@ -1,8 +1,5 @@
 *.u1
 *.u2
-jtran
-jlink
+itran
 oplexgen
-interfacegen
 do_ops.icn
-interface.icn

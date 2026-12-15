@@ -2,29 +2,29 @@
 #
 #  special test of the errors that the ast_sem translator phase reports
 
-#  try 'expression' [jcont option]
+#  try 'expression' [iconf option]
 try() {
-    echo "--- $1${2:+ (jcont $2)}"
+    echo "--- $1${2:+ (iconf $2)}"
     printf '%s\n' "procedure main()" "   local e" "   $1" "end" >semerrtmp.icn
-    $JCONT $JCOPT ${2:--c} semerrtmp.icn 2>&1
+    $ICONF ${2:--i} semerrtmp.icn 2>&1
     echo "exit status $?"
 }
 
 #  tryprog 'line' 'line' ... [-b]	try a whole program
 tryprog() {
     : >semerrtmp.icn
-    opt=-c
+    opt=-i
     note=
     for line; do
 	if [ "$line" = -b ]; then
 	    opt=-b
-	    note=" (jcont -b)"
+	    note=" (iconf -b)"
 	else
 	    echo "$line" >>semerrtmp.icn
 	fi
     done
     echo "--- $(tr '\n' ';' <semerrtmp.icn)$note"
-    $JCONT $JCOPT $opt semerrtmp.icn 2>&1
+    $ICONF $opt semerrtmp.icn 2>&1
     echo "exit status $?"
 }
 
@@ -68,13 +68,14 @@ tryprog 'record r(a)' 'record r(b)' -b
 tryprog 'invocable foo' 'procedure main()' 'end'
 tryprog 'invocable foo' 'procedure main()' 'end' -b
 tryprog 'invocable all, "foo", "-":1' 'procedure main()' 'end'
-# an unknown keyword is reported by the bytecode generator
+# which keywords are valid is left to the code generator: here, that of ucode
+tryprog 'procedure main()' 'write(&bogus)' 'end' -b
+tryprog 'procedure main()' '&bogus' 'end' -b
 tryprog 'procedure main()' 'write(&bogus)' 'end'
-tryprog 'procedure main()' '&bogus' 'end'
 # these are valid
 try 'while e do { e := create while e do break; next }'
 tryprog 'global p, g, g' 'procedure p(g)' 'end' 'global p, g' 'record r(p, g)'
 tryprog 'procedure write(x)' 'local p' 'end' 'procedure p(write)' 'end' -b
 ) >semerr.out
-rm -f semerrtmp.icn semerrtmp.zip semerrtmp.u1 semerrtmp.u2
+rm -f semerrtmp.icn semerrtmp.json semerrtmp.u1 semerrtmp.u2
 cmp semerr.std semerr.out

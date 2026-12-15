@@ -1,4 +1,4 @@
-# A name declared more than once has one entry.  Jcon gave it one for
+# A name declared more than once has one entry.  This translator once gave it one for
 # each declaration.
 global x, y
 global x

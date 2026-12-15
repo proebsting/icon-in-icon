@@ -1,11 +1,11 @@
 #  nestcheck.py FILE.json... -- check that resumption in the IR is nested
 #
-#  Each file is IR written by "jcont -i" or the ir_json phase.  This
+#  Each file is IR written by "iconf -i" or the ir_json phase.  This
 #  follows every path through each procedure, keeping a stack of what is
 #  waiting to be resumed: the invocation sites that have produced a
 #  result and the joins that have been delivered to.  It is a model of the
 #  host stack of an interpreter that recurses at each invocation that can
-#  be resumed (see proto/seq).  It checks that
+#  be resumed.  It checks that
 #
 #   1. a ResumeSite or ResumeJoin names what is innermost on the stack;
 #   2. what a Cut names and is waiting is all at the top of the stack;

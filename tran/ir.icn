@@ -1,4 +1,4 @@
-#  ir.icn -- data structures for the Jcon intermediate representation.
+#  ir.icn -- data structures for the intermediate representation.
 #
 #  ir_json.icn describes the form in which the IR is written as JSON.
 
@@ -43,6 +43,9 @@ record ir_chunk(label, insnList)
 #  therefore be told from a temporary's name, and whether its present
 #  contents will be read again has to be worked out from the code.
 record ir_Tmp(name)
+#  A label temporary.  The IR generator makes one for each join and flag
+#  (see below), for the code generator to use if it likes; no instruction
+#  reads or sets one.
 record ir_TmpLabel(name)
 record ir_Label(value)
 
@@ -88,7 +91,7 @@ record ir_Label(value)
 #  id is unique within the procedure.  tmp is a temporary that no other
 #  instruction uses while the site may be resumed; it is reserved for the
 #  code generator, which may keep there whatever stands for the suspended
-#  invocation (see lower.icn).  A code generator may ignore it.
+#  invocation.  A code generator may ignore it.
 record ir_Site(id, tmp)
 
 #  ir_Var puts the variable called name in lhs: a reference to it, which
@@ -170,7 +173,7 @@ record ir_CsetLit(coord, lhs, len, val)
 #  failLabel produces no result, execution goes on with the next
 #  instruction, and lhs holds nothing that may be used.  IR for a code
 #  generator that supports &error must be made with error conversion
-#  allowed ("jcont -fd"), or the first case cannot be told from the
+#  allowed ("iconf -fd"), or the first case cannot be told from the
 #  second.
 record ir_operator(name, arity, rval)
 
@@ -186,10 +189,6 @@ record ir_Call(coord, lhs, fn, argList, failLabel, site)
 #  ir_ResumeSite puts the next result of the invocation at site in lhs, or
 #  goes to failLabel if there is none.
 record ir_ResumeSite(coord, lhs, site, failLabel)
-#  ir_ResumeValue is not produced by the IR generator.  It is the form of
-#  ir_ResumeSite that the Jcon code generator compiles: value is a
-#  temporary holding a closure, which is also the invocation's result.
-record ir_ResumeValue(coord, lhs, value, failLabel)
 
 record ir_EnterInit(coord, startLabel)
 record ir_Goto(coord, targetLabel)
@@ -228,7 +227,7 @@ record ir_Goto(coord, targetLabel)
 #  the resumeLabel given.
 #
 #  id is unique within the procedure.  tmp is a label temporary reserved
-#  for the code generator, as the tmp of a site is (see lower.icn).
+#  for the code generator, as the tmp of a site is.
 record ir_Join(id, successLabel, tmp)
 record ir_Deliver(coord, join, resumeLabel)
 record ir_ResumeJoin(coord, join)
@@ -260,13 +259,6 @@ record ir_Flag(id, tmp)
 record ir_ClearFlag(coord, flag)
 record ir_SetFlag(coord, flag)
 record ir_GotoIf(coord, flag, thenLabel, elseLabel)
-
-#  ir_MoveLabel, ir_IndirectGoto and ir_TmpLabel are not produced by the
-#  IR generator.  They are the forms of the instructions above that the
-#  Jcon code generator compiles (see lower.icn): a label temporary holds
-#  a label, and ir_IndirectGoto goes to the label it holds.
-record ir_MoveLabel(coord, lhs, label)
-record ir_IndirectGoto(coord, targetTmpLabel)
 
 record ir_Succeed(coord, expr, resumeLabel)
 record ir_Fail(coord)

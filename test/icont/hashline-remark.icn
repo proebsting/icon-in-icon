@@ -1,5 +1,5 @@
 # icont takes any comment that starts a line with "#line" for a line
-# directive and rejects this one.  Jcon accepted it.
+# directive and rejects this one.  This translator once accepted it.
 procedure main()
 #linear search
    write(1)

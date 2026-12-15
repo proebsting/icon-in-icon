@@ -1,6 +1,6 @@
 #  sitecheck.py FILE.json... -- check the rules for invocation sites
 #
-#  Each file is IR written by "jcont -i" or the ir_json phase (the
+#  Each file is IR written by "iconf -i" or the ir_json phase (the
 #  ir.json and irP.json that roundtrip.sh leaves will do).  The rules,
 #  from tran/ir.icn, are checked for every procedure:
 #
@@ -160,8 +160,8 @@ def check(path, fn):
 
 for path in sys.argv[1:]:
     doc = json.load(open(path, encoding='latin-1'))
-    if doc.get('format') != 'jcon-ir':
-        sys.exit(path + ': not jcon-ir')
+    if doc.get('format') != 'icon-ir':
+        sys.exit(path + ': not icon-ir')
     stats['files'] += 1
     for d in doc['declarations']:
         if d['type'] == 'Function':

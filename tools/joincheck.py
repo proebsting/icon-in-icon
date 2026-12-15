@@ -1,6 +1,6 @@
 #  joincheck.py FILE.json... -- check the rules for joins, flags and cuts
 #
-#  Each file is IR written by "jcont -i" or the ir_json phase (the
+#  Each file is IR written by "iconf -i" or the ir_json phase (the
 #  ir.json and irP.json that roundtrip.sh leaves will do).  The rules,
 #  from tran/ir.icn, are checked for every procedure:
 #
@@ -16,8 +16,8 @@
 #      call, after which control comes back at the Deliver's resumeLabel.
 #      The one other way in that is allowed is from the code of a join it
 #      delivered to, which may leave at a Cut and go on in this code.
-#   6. There is no MoveLabel or IndirectGoto: those are for Jcon's code
-#      generator only.
+#   6. There is no MoveLabel or IndirectGoto: an earlier form of the IR
+#      had those in place of joins and flags.
 #
 #  Rules 3 to 5 follow every path, keeping apart the paths on which a
 #  join holds different resumeLabels or a flag different states.  A procedure or join that needs
@@ -280,8 +280,8 @@ def check(path, fn):
 if __name__ == '__main__':
     for path in sys.argv[1:]:
         doc = json.load(open(path, encoding='latin-1'))
-        if doc.get('format') != 'jcon-ir':
-            sys.exit(path + ': not jcon-ir')
+        if doc.get('format') != 'icon-ir':
+            sys.exit(path + ': not icon-ir')
         stats['files'] += 1
         for d in doc['declarations']:
             if d['type'] == 'Function':

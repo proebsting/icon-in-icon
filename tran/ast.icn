@@ -74,7 +74,7 @@ record a_Arglist(exprList, coord, ir, semantics, node_id)
 record a_Call(fn, args, coord, ir, semantics, node_id)
 
 #  The version and revision of the JSON form of the tree, which ast_json
-#  writes and json_ast reads.  jcon-ast.schema.json describes the format
+#  writes and json_ast reads.  icon-ast.schema.json describes the format
 #  and must be changed along with these, by this rule:
 #
 #  version	is raised when a change could make an existing reader

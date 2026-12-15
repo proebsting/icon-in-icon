@@ -1,4 +1,4 @@
-# "a to b by c to d" is "(a to b by c) to d".  Jcon gave the second
+# "a to b by c to d" is "(a to b by c) to d".  This translator once gave the second
 # "to" the increment of the first.
 procedure main()
    every write(1 to 2 by 1 to 4)

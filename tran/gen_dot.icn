@@ -66,22 +66,6 @@ procedure dot_output(t)
         every i := 1 to *code do {
             insn := code[i]
             case type(insn) of {
-            #  ir_MoveLabel and ir_IndirectGoto are only in code that
-            #  ir_lower (lower.icn) has rewritten for Jcon.  The cases are
-            #  kept so that such code can be drawn too.
-            "ir_MoveLabel" : {
-                # the label a later ir_IndirectGoto may go to
-                if type(\insn.lhs) == "ir_TmpLabel" then {
-                    write(image(dot_dump(insn.lhs)),
-                          " ->",
-                          image(dot_dump(insn.label)), " [style=dashed]")
-                }
-                }
-            "ir_IndirectGoto" : {
-                write(lab, ":f", i,
-                      " ->",
-                      image(dot_dump(insn.targetTmpLabel)), " [style=dashed]")
-                }
             "ir_Goto" : {
                 write(lab, ":f", i, " ->", image(dot_dump(insn.targetLabel)))
                 }
@@ -106,8 +90,7 @@ procedure dot_output(t)
             "ir_OpFunction" |
             "ir_Call" |
             "ir_Key" |
-            "ir_ResumeSite" |
-            "ir_ResumeValue" : {
+            "ir_ResumeSite" : {
                 write(lab, ":f", i,
                       " ->",
                       image(dot_dump(\insn.failLabel)), " [label=failure]")

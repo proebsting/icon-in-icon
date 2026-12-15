@@ -1,4 +1,4 @@
-# Columns count a tab as reaching the next multiple of 8.  Jcon counted
+# Columns count a tab as reaching the next multiple of 8.  This translator once counted
 # it as one column.
 procedure main()
 	write(a,	b + c)

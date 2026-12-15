@@ -1,4 +1,4 @@
-# "%{" is the operator % and a brace.  Jcon took it for a token of its
+# "%{" is the operator % and a brace.  This translator once took it for a token of its
 # own and rejected the program; the same for "%$(".
 procedure main()
    a := b%{c}

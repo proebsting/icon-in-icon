@@ -10,9 +10,10 @@
 #  largely replaced in 2026 by this one, to make it agree with icont;
 #  the original is in the history of this file.
 #
-#  preproc(dummy, [fname, flags...]) generates the preprocessed lines of
-#  a file.  The flag "-icon" predefines the symbols that icont predefines
-#  on this system, in place of the ones that describe Jcon.
+#  preproc(dummy, [fname, ...]) generates the preprocessed lines of a
+#  file, with the symbols predefined that icont predefines on this
+#  system.  Arguments after the first are ignored.  (One such is "-icon",
+#  which used to ask for these symbols when there was another set.)
 #
 #  preprocessor(fname, predefined_syms) does the work; the table gives
 #  the predefined symbols and their values.
@@ -45,29 +46,9 @@ global preproc_eof		# non-null once a character has ended the input
 
 record preproc_file(name, lno, lines, ifdepth)
 
-#  The predefined symbols of Jcon.
-procedure predefs()
-    local t
-
-    t := table()
-    t["_UNIX"] := "1"
-    t["_JAVA"] := "1"
-    $ifdef _MACINTOSH
-	t["_MACINTOSH"] := "1"
-    $endif
-    t["_ASCII"] := "1"
-    t["_CO_EXPRESSIONS"] := "1"
-    t["_DYNAMIC_LOADING"] := "1"
-    t["_PIPES"] := "1"
-    t["_LARGE_INTEGERS"] := "1"
-    t["_SYSTEM_FUNCTION"] := "1"
-    # there is no predefn for "environment variables" feature
-    return t
-end
-
-#  The predefined symbols of icont, which follow from the features of the
+#  The predefined symbols are those of icont, which follow from the features of the
 #  Icon system that is running this program.
-procedure predefs_icon()
+procedure predefs()
     local t, names, f
 
     names := table()
@@ -94,8 +75,7 @@ procedure predefs_icon()
 end
 
 procedure preproc(dummy, args)
-    suspend preprocessor(args[1],
-                         if !args == "-icon" then predefs_icon() else predefs())
+    suspend preprocessor(args[1], predefs())
 end
 
 procedure preprocessor(fname, predefined_syms)

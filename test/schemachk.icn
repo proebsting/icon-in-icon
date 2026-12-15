@@ -4,7 +4,7 @@
 #
 #  Writes one line for each document: its name and "ok", or the first thing
 #  found wrong with it.  Only the parts of JSON Schema that
-#  tran/jcon-ast.schema.json uses are understood:
+#  tran/icon-ast.schema.json uses are understood:
 #
 #	$ref (to "#/$defs/NAME"), type, const, enum, properties, required,
 #	additionalProperties (false only), items, anyOf, allOf, if with

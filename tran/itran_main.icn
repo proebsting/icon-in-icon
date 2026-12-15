@@ -1,4 +1,9 @@
-#  jtran_main.icn -- (generic) driver for Jcon.
+#  itran_main.icn -- driver for the translator's phases.
+#
+#  The arguments are a pipeline: the phases, each a procedure's name and
+#  its arguments, separated by ":".  A phase is found by its name when the
+#  program runs, so a translator can be linked without those it does not
+#  need.
 
 invocable all
 

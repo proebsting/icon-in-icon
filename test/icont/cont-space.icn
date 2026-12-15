@@ -1,5 +1,5 @@
 # A literal continues after an underscore even with white space after
-# it, and over blank lines.  Jcon said "unclosed quote".
+# it, and over blank lines.  This translator once said "unclosed quote".
 procedure main()
    write("abc_   
       def")

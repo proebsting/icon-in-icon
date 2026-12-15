@@ -13,7 +13,7 @@
 #  The phase passes every declaration through unchanged, so it can end a
 #  pipeline or sit in the middle of one.  It writes one JSON document:
 #
-#	{"format":"jcon-ast","version":1,"revision":0,
+#	{"format":"icon-ast","version":1,"revision":0,
 #	 "source_file":"prog.icn","declarations":[...]}
 #
 #  "source_file" is the file given to preproc; "declarations" holds the
@@ -21,7 +21,7 @@
 #  which form of the format this is; ast.icn defines them and gives the
 #  rule for changing them.
 #
-#  jcon-ast.schema.json, a JSON Schema, describes the format member by
+#  icon-ast.schema.json, a JSON Schema, describes the format member by
 #  member and is the reference for other tools.  The rest of this comment
 #  explains how the format follows from the translator's records.
 #
@@ -141,7 +141,7 @@ procedure ast_json_header(p)
     local fname
 
     fname := \preproc_main_filename | (\(\p).coord).file
-    return "{\"format\":\"jcon-ast\",\"version\":" || ast_format_version() ||
+    return "{\"format\":\"icon-ast\",\"version\":" || ast_format_version() ||
            ",\"revision\":" || ast_format_revision() || ",\"source_file\":" ||
            ast_json_value(fname) || ",\"declarations\":["
 end

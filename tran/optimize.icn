@@ -18,7 +18,6 @@ procedure optim_dead_assignment(t, start)
         c := []
         every i := !chunk do {
 	    case type(i) of {
-	    "ir_MoveLabel" |
 	    "ir_IntLit" |
 	    "ir_RealLit" |
 	    "ir_StrLit" |
@@ -81,9 +80,6 @@ procedure optim_def_use(p, uses, defs)
     "ir_Move" :  { defs[\p.lhs] +:= 1
 	    uses[p.rhs] +:= 1
             }
-    "ir_MoveLabel" :  { defs[\p.lhs] +:= 1
-	    uses[p.label] +:= 1
-            }
     "ir_Assign" :  { uses[p.target] +:= 1
 	    uses[p.value] +:= 1
             }
@@ -98,9 +94,6 @@ procedure optim_def_use(p, uses, defs)
             }
     "ir_Goto" :  {
 	    uses[p.targetLabel] +:= 1
-	    }
-    "ir_IndirectGoto" :  { 
-	    uses[p.targetTmpLabel] +:= 1
 	    }
     "ir_Deliver" :  {
 	    uses[p.resumeLabel] +:= 1
@@ -130,11 +123,6 @@ procedure optim_def_use(p, uses, defs)
 	    }
     "ir_Fail" :  { }
     "ir_ResumeSite" :    { 
-	    uses[\p.failLabel] +:= 1
-            defs[\p.lhs] +:= 1
-	    }
-    "ir_ResumeValue" :    { 
-	    uses[p.value] +:= 1
 	    uses[\p.failLabel] +:= 1
             defs[\p.lhs] +:= 1
 	    }
@@ -181,15 +169,12 @@ procedure optim_rewrite(p, rename)
     case type(p) of {
     "ir_Move" :  { p.lhs := optim_rename(\p.lhs, rename);
             p.rhs := optim_rename(p.rhs, rename) }
-    "ir_MoveLabel" :  { p.lhs := optim_rename(\p.lhs, rename);
-            p.label := optim_rename(p.label, rename) }
     "ir_Assign" :  { p.target := optim_rename(p.target, rename);
             p.value := optim_rename(p.value, rename) }
     "ir_Deref" :  { p.lhs := optim_rename(\p.lhs, rename);
             p.value := optim_rename(p.value, rename) }
     "ir_ScanSwap" :  { }
     "ir_Goto" :  { }
-    "ir_IndirectGoto" :  { }
     "ir_Deliver" | "ir_GotoIf" | "ir_ClearFlag" | "ir_SetFlag" | "ir_Cut" |
     "ir_ResumeJoin" :  { }
     "ir_Var" :   { p.lhs := optim_rename(\p.lhs, rename) }
@@ -204,9 +189,6 @@ procedure optim_rewrite(p, rename)
             p.resumeLabel := optim_rename(\p.resumeLabel, rename); }
     "ir_Fail" :  { }
     "ir_ResumeSite" :    {
-            p.failLabel := optim_rename(\p.failLabel, rename);
-            p.lhs := optim_rename(\p.lhs, rename); }
-    "ir_ResumeValue" :    { p.value := optim_rename(p.value, rename);
             p.failLabel := optim_rename(\p.failLabel, rename);
             p.lhs := optim_rename(\p.lhs, rename); }
     "ir_MakeList" :  { p.lhs := optim_rename(\p.lhs, rename);
@@ -333,7 +315,6 @@ procedure optim_goto_transitive(t, new, lab)
 	    "ir_Tmp" |
 	    "ir_TmpLabel" |
 	    "ir_Move" |
-	    "ir_IndirectGoto" |
 	    "ir_ResumeJoin" |
 	    "ir_ClearFlag" |
 	    "ir_SetFlag" |
@@ -343,10 +324,6 @@ procedure optim_goto_transitive(t, new, lab)
 		# nothing
 		}
 	    "ir_Label" : {  # ir_Label : ( value )
-		}
-	    "ir_MoveLabel" : {  # ir_MoveLabel : ( lhs label )
-		p.label := optim_goto_chain_defer(p.label, t)
-		optim_goto_transitive(t, new, p.label)
 		}
 	    "ir_Goto" : {  # ir_Goto : ( targetLabel )
 		p.targetLabel := optim_goto_chain(p.targetLabel, t)
@@ -381,8 +358,7 @@ procedure optim_goto_transitive(t, new, lab)
 		p.failLabel := optim_goto_chain(\p.failLabel, t)
 		optim_goto_transitive(t, new, \p.failLabel)
 		}
-	    "ir_ResumeSite" |
-	    "ir_ResumeValue" : {  # ir_ResumeValue : ( lhs value failLabel )
+	    "ir_ResumeSite" : {  # ir_ResumeSite : ( lhs site failLabel )
 		p.failLabel := optim_goto_chain(\p.failLabel, t)
 		optim_goto_transitive(t, new, \p.failLabel)
 		}
@@ -444,14 +420,8 @@ procedure optim_refcountX(refcount, p)
     "ir_Move" : {  # ir_Move : ( lhs rhs )
 	refcount[p.rhs] +:= 1
         }
-    "ir_MoveLabel" : {  # ir_MoveLabel : ( lhs label )
-	refcount[p.label] +:= 1
-        }
     "ir_Goto" : {  # ir_Goto : ( targetLabel )
 	refcount[p.targetLabel] +:= 1
-        }
-    "ir_IndirectGoto" : {  # ir_IndirectGoto : ( targetTmpLabel )
-	refcount[p.targetTmpLabel] +:= 1
         }
     "ir_Succeed" : {  # ir_Succeed : ( expr resumeLabel )
 	refcount[p.resumeLabel] +:= 1
@@ -464,8 +434,7 @@ procedure optim_refcountX(refcount, p)
     "ir_OpFunction" : {  # ir_OpFunction : ( lhs fn argList failLabel )
 	refcount[p.failLabel] +:= 1
         }
-    "ir_ResumeSite" |
-    "ir_ResumeValue" : {  # ir_ResumeValue : ( lhs value failLabel )
+    "ir_ResumeSite" : {  # ir_ResumeSite : ( lhs site failLabel )
 	refcount[\p.failLabel] +:= 1
         }
     "ir_Create" : {  # ir_Create : ( lhs coexpLabel )
