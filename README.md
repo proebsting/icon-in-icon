@@ -6,10 +6,34 @@ in Icon, and an interpreter for a subset of Icon, also written in Icon.
 
 It does what a compiler does before it generates code for some machine:
 it preprocesses, scans and parses a program, analyzes it, and writes it
-as ucode, as a decorated syntax tree, or as an intermediate
-representation (IR), optimized or not.  It knows nothing of any
-particular back end.  A back end reads the tree or the IR as JSON, or is
-linked with it as one more phase.
+in one of the forms below.  It knows nothing of any particular back end.
+A back end reads the tree or the IR as JSON, or is linked with it as one
+more phase.
+
+## What it writes
+
+The syntax tree:
+
+- **AST**, as JSON: plain (`iconf -a`), or decorated with the results of
+  the static analysis (`iconf -A`).  See [doc/ast.md](doc/ast.md).
+
+Intermediate forms:
+
+- **IR**, the intermediate representation, as JSON: optimized
+  (`iconf -i`) or not (`iconf -i -P`).  See [doc/ir.md](doc/ir.md).
+- **Ucode**, the same as `icont -c` writes, for Icon's own linker
+  (`iconf -b`).  See [doc/icont.md](doc/icont.md).
+
+Others, for people to read and not for generating code:
+
+- **Symbolic IR**, a listing of the IR as text (phase `symbolic_File`).
+- **Dot**, the IR as graphs for Graphviz (phase `dot_File`).
+- **Phase dump**, whatever passes between two phases, such as tokens or
+  tree nodes (phase `echo`).
+- **Preprocessed source**, which is still Icon (`iconf -E`).
+
+Those given as a phase have no `iconf` option; see [Use](#use) for how to
+run them with `itran`.
 
 ## Building
 
@@ -37,6 +61,12 @@ bin/iconf -h            # the other options
 ```
 preproc : yylex : parse : ast_sem : u_gen_File                    ucode
 preproc : yylex : parse : ast_sem : ast2ir : optim -O : ir_json   IR
+```
+
+For example, to list the optimized IR as text:
+
+```sh
+bin/itran preproc f.icn : yylex : parse : ast_sem : ast2ir : optim -O : symbolic_File
 ```
 
 And `interp/iconi prog.icn arg ...` interprets a program.  The front end

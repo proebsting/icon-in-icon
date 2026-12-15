@@ -28,8 +28,8 @@ that: compiling a string to a tree, environments and their variables,
 defining procedures in the text, and letting the text use chosen globals
 of the program.  The header of `ieval.icn` lists the procedures.
 
-And it runs whole programs that keep to the subset, which checks the front end's decorated tree
-by a second route: `irgen` generates code from the tree by way of the
+And it runs whole programs that keep to the subset, which checks the
+front end's decorated tree by a second route: `irgen` generates code from the tree by way of the
 intermediate representation, and this interprets the tree directly.
 
 ```sh
