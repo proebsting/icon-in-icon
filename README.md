@@ -65,9 +65,13 @@ preproc : yylex : parse : ast_sem : u_gen_File                    ucode
 preproc : yylex : parse : ast_sem : ast2ir : optim -O : ir_json   IR
 ```
 
-For example, to list the optimized IR as text:
+`iconf` sets the sizes of Icon's stacks and heaps for it.  If you run
+`itran` yourself you must do so: with Icon's default stack for
+co-expressions it can loop for ever.  For example, to list the optimized
+IR as text:
 
 ```sh
+export BLKSIZE=6000000 STRSIZE=1000000 COEXPSIZE=1000000
 bin/itran preproc f.icn : yylex : parse : ast_sem : ast2ir : optim -O : symbolic_File
 ```
 
