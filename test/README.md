@@ -12,6 +12,7 @@ They need `icont` and Icon, and one of them `python3`.
 |------|----------------|
 | `tpp` | the preprocessor, and its messages |
 | `astjson`, `astsem` | the syntax tree as JSON, plain and decorated |
+| `bounded` | which operands can be resumed, in the tree and in the IR |
 | `astread` | that a tree read back gives the same IR, and a working program |
 | `astschema` | the tree's JSON Schema |
 | `semerr` | the errors found by the static analysis |
