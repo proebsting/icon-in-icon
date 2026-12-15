@@ -1,0 +1,48 @@
+b - -    &features
+b - -    x := &features
+b - r    x := &features + 1
+b - r    x := &features + y
+b - r    x := y + &features
+u r r    x := &features + g()
+b r r    x := g() + &features
+u r r    x := (&features > 1)
+b - r    x := -&features
+u r r    x := \&features
+b - r    x := *&features + 1
+b - r    x := &features.a
+u r r    x := &features[1]
+b - r    x[1] := &features
+b - r    x.a := &features
+u r r    &pos := &features
+b - r    x ||:= &features
+u r r    x <:= &features
+u r r    x :=: (y := &features)
+b - -    x <- &features
+b - -    x := (y <- &features)
+b - -    x := [&features, 1]
+u r r    x := [&features, g()]
+b - -    x := (&features & 1)
+u r r    x := (&features, g())
+b - r    x := (&features ? 1)
+u r r    x := (&features ? g())
+b - -    x := ("a" ? &features)
+b - r    x := (&features ? x := 2) + 1
+b - -    x := &features \ 2
+b - -    x := |&features
+b - -    x := (&features | 1)
+b - -    x := if y then &features
+b - -    x := if &features then y
+b - -    x := case &features of { 1: 2 }
+u r r    x := case y of { &features: 2 }
+b - -    x := case y of { 1: &features }
+b - -    x := {&features; 1}
+b - -    x := {1; &features}
+b - -    x := (repeat break &features)
+b - r    x := (y = 1) + (while x do break &features)
+u r r    x := create &features
+u r r    x := g(&features)
+u r r    every x := &features
+b r r    every x := 1 to 3 do y := &features
+b - -    not (x := &features)
+u r r    suspend &features
+b - r    return -&features

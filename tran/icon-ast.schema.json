@@ -2530,7 +2530,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [
@@ -2638,7 +2638,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [
@@ -2730,7 +2730,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [
@@ -2838,7 +2838,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [
@@ -2953,7 +2953,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [
@@ -3046,7 +3046,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [
@@ -3139,7 +3139,7 @@
       "bounded",
       "unbounded"
      ],
-     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results."
+     "description": "\"bounded\" if the expression can produce at most one result here because nothing can resume it; \"unbounded\" if it may be resumed for more results. Run-time errors are not counted: where &error converts them to failure, an error in an operation resumes its operands whatever this says."
     },
     "needs": {
      "enum": [

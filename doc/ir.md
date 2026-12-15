@@ -49,6 +49,11 @@ The rules for sites:
   `ir_ResumeSite`, is never resumed.  After optimization about half of
   all sites are like that.
 
+- With `-f`, an operation that can raise a run-time error is taken to be
+  able to fail, and so to resume its operands.  Without it fewer sites
+  are ever resumed, and the IR must not be used for a program that sets
+  `&error`.
+
 - An `ir_ResumeSite` has the same failLabel as its invocation, where
   the invocation has one.  (The optimizer removes an invocation's
   failLabel when failing would only go on to the next instruction.)

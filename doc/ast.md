@@ -36,6 +36,13 @@ And for particular kinds of node:
 | a `create`, and `p{...}` | the local names the co-expression copies |
 | a procedure | the globals and undeclared names it uses, the names used as variables, and the names that appear in a create |
 
+`boundedness` combines the context with `results`.  In the statement
+`x := f() + 1` nothing can resume `f()`, since neither the operations nor
+the `1` can fail, and it is `"bounded"`; in `x := f() + g()` the failure
+of `g()` resumes `f()`, which is `"unbounded"`.  Neither member counts
+run-time errors.  If a back end supports `&error`, which turns an error
+into failure, it must allow for an error in `f() + 1` resuming `f()`.
+
 The rules are conservative and know nothing of a run-time system: a
 call may produce any number of results, and a keyword that is not of
 the Icon language is assumed to be able to do anything.  Which keywords

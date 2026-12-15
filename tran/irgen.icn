@@ -34,9 +34,9 @@ procedure ir_a_Field(p, st, inuse, target, bounded, rval)
     suspend ir(p.expr, st, inuse, t)
 
     suspend ir_chunk(p.ir.start, [ ir_Goto(ir_coord(p.coord), p.expr.ir.start) ])
-    suspend ir_chunk(p.ir.resume, [ ir_Goto(ir_coord(p.coord), p.expr.ir.resume) ])
+    /bounded & suspend ir_chunk(p.ir.resume, [ ir_Goto(ir_coord(p.coord), p.expr.ir.resume) ])
     suspend ir_chunk(p.expr.ir.success, [
-        ir_Field(ir_coord(p.coord), target, t, p.field.id, p.expr.ir.resume),
+        ir_Field(ir_coord(p.coord), target, t, p.field.id, ir_retry(p.expr)),
         ir_Goto(ir_coord(p.coord), p.ir.success)
         ])
     suspend ir_chunk(p.expr.ir.failure, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
@@ -76,7 +76,7 @@ procedure ir_a_Scan(p, st, inuse, target, bounded, rval)
         ir_Key(ir_coord(p.coord), tmp, "subject", &null),
 	ir_Deref(ir_coord(p.coord), p.ir.x.oldsubject, tmp),
         ir_opfn(ir_coord(p.coord), target, ir_operator(":?", 2, rval), [ tmp, lv ],
-                p.expr.ir.resume),
+                ir_retry(p.expr)),
         ir_Goto(ir_coord(p.coord), p.body.ir.start)
         ])
     suspend ir_chunk(p.expr.ir.failure, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
@@ -86,7 +86,7 @@ procedure ir_a_Scan(p, st, inuse, target, bounded, rval)
 
         ir_Key(ir_coord(p.coord), mk, "pos"),
         ir_Assign(ir_coord(p.coord), mk, p.ir.x.oldpos),
-        ir_Goto(ir_coord(p.coord), p.expr.ir.resume)
+        ir_goback(p, p.expr)
         ])
 
     if p.op == "?" then {
@@ -97,7 +97,7 @@ procedure ir_a_Scan(p, st, inuse, target, bounded, rval)
     } else {
         # p.op == "?:="
         suspend ir_chunk(p.body.ir.success, [
-            ir_opfn(ir_coord(p.coord), target, ir_operator(":=", 2, rval), [ lv, rv ], p.body.ir.resume),
+            ir_opfn(ir_coord(p.coord), target, ir_operator(":=", 2, rval), [ lv, rv ], ir_retry(p.body)),
             ir_ScanSwap( ir_coord(p.coord), p.ir.x.oldsubject, p.ir.x.oldpos ),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
@@ -410,7 +410,7 @@ procedure ir_conjunction(p, st, inuse, target, bounded, rval)
     suspend ir_chunk(p.left.ir.success, [ ir_Goto(ir_coord(p.coord), p.right.ir.start) ])
     suspend ir_chunk(p.left.ir.failure, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
     suspend ir_chunk(p.right.ir.success, [ ir_Goto(ir_coord(p.coord), p.ir.success) ])
-    suspend ir_chunk(p.right.ir.failure, [ ir_Goto(ir_coord(p.coord), p.left.ir.resume) ])
+    suspend ir_chunk(p.right.ir.failure, [ ir_goback(p, p.left) ])
 end
 
 procedure ir_augmented_assignment(p, target, bounded, rval, lv, rv, tmp)
@@ -419,9 +419,9 @@ procedure ir_augmented_assignment(p, target, bounded, rval, lv, rv, tmp)
     op := (p.op ? tab(find(":=")))
     /bounded & suspend ir_chunk(p.ir.resume, [ ir_Goto(ir_coord(p.coord), p.right.ir.resume) ])
     suspend ir_chunk(p.right.ir.success, [
-        ir_opfn(ir_coord(p.coord), tmp, ir_operator(op, 2, "rval"), [ lv, rv ], p.right.ir.resume),
+        ir_opfn(ir_coord(p.coord), tmp, ir_operator(op, 2, "rval"), [ lv, rv ], ir_retry(p.right)),
         ir_opfn(ir_coord(p.coord), target, ir_operator(":=", 2, rval), [ lv, tmp ],
-                p.right.ir.resume),
+                ir_retry(p.right)),
         ir_Goto(ir_coord(p.coord), p.ir.success)
         ])
 end
@@ -438,17 +438,17 @@ procedure ir_binary(p, target, bounded, rval, lv, rv, closure, funcs)
         /bounded & suspend ir_chunk(p.ir.resume, [ ir_Goto(ir_coord(p.coord), p.right.ir.resume) ])
         suspend ir_chunk(p.right.ir.success, [
             ir_opfn(ir_coord(p.coord), target, ir_operator(p.op, 2, rval), args,
-                    p.right.ir.resume),
+                    ir_retry(p.right)),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
     } else {
-        suspend ir_chunk(p.ir.resume, [
+        /bounded & suspend ir_chunk(p.ir.resume, [
             ir_ResumeSite(ir_coord(p.coord), target, closure, p.right.ir.resume),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
         suspend ir_chunk(p.right.ir.success, [
             ir_opfn(ir_coord(p.coord), target, ir_operator(p.op, 2, rval), args,
-                    p.right.ir.resume, closure),
+                    ir_retry(p.right), closure),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
     }
@@ -488,7 +488,7 @@ procedure ir_a_Binop(p, st, inuse, target, bounded, rval)
     suspend ir_chunk(p.ir.start, [ ir_Goto(ir_coord(p.coord), p.left.ir.start) ])
     suspend ir_chunk(p.left.ir.success, [ ir_Goto(ir_coord(p.coord), p.right.ir.start) ])
     suspend ir_chunk(p.left.ir.failure, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
-    suspend ir_chunk(p.right.ir.failure, [ ir_Goto(ir_coord(p.coord), p.left.ir.resume) ])
+    suspend ir_chunk(p.right.ir.failure, [ ir_goback(p, p.left) ])
 
     if find(":=", p.op) > 1 then {
         suspend ir_augmented_assignment(p, target, bounded, rval, lv, rv, tmp)
@@ -511,16 +511,16 @@ procedure ir_unary(p, target, bounded, rval, v, closure, funcs)
     if member(funcs, p.op) then {
         /bounded & suspend ir_chunk(p.ir.resume, [ir_Goto(ir_coord(p.coord), p.operand.ir.resume)])
         suspend ir_chunk(p.operand.ir.success, [
-            ir_opfn(ir_coord(p.coord), target, ir_operator(p.op, 1, rval), [ v ], p.operand.ir.resume),
+            ir_opfn(ir_coord(p.coord), target, ir_operator(p.op, 1, rval), [ v ], ir_retry(p.operand)),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
     } else {
-        suspend ir_chunk(p.ir.resume, [
+        /bounded & suspend ir_chunk(p.ir.resume, [
             ir_ResumeSite(ir_coord(p.coord), target, closure, p.operand.ir.resume),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
         suspend ir_chunk(p.operand.ir.success, [
-            ir_opfn(ir_coord(p.coord), target, ir_operator(p.op, 1, rval), [ v ], p.operand.ir.resume, closure),
+            ir_opfn(ir_coord(p.coord), target, ir_operator(p.op, 1, rval), [ v ], ir_retry(p.operand), closure),
             ir_Goto(ir_coord(p.coord), p.ir.success)
             ])
     }
@@ -1241,7 +1241,7 @@ procedure ir_a_Mutual(p, st, inuse, target, bounded, rval)
 
     every i := 1 to *L do {
         suspend ir_chunk(L[i].ir.success, [ ir_Goto(ir_coord(p.coord), L[i+1].ir.start) ])
-        suspend ir_chunk(L[i].ir.failure, [ ir_Goto(ir_coord(p.coord), L[i-1].ir.resume) ])
+        suspend ir_chunk(L[i].ir.failure, [ ir_goback(p, L[i-1]) ])
     }
     suspend ir_chunk(L[-1].ir.success, [ ir_Goto(ir_coord(p.coord), p.ir.success) ])
     suspend ir_chunk(L[ 1].ir.failure, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
@@ -1365,7 +1365,7 @@ procedure ir_a_ListConstructor(p, st, inuse, target, bounded, rval)
     suspend ir_chunk(L[1].ir.resume, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
     every i := 2 to *p.exprList-1 do {
         suspend ir_chunk(L[i].ir.success, [ ir_Goto(ir_coord(p.coord), L[i+1].ir.start) ])
-        suspend ir_chunk(L[i].ir.failure, [ ir_Goto(ir_coord(p.coord), L[i-1].ir.resume) ])
+        suspend ir_chunk(L[i].ir.failure, [ ir_goback(p, L[i-1]) ])
     }
     \p.coord | runerr(500, p)
     if \target then {
@@ -1376,7 +1376,7 @@ procedure ir_a_ListConstructor(p, st, inuse, target, bounded, rval)
     } else {
         suspend ir_chunk(L[-1].ir.start, [ ir_Goto(ir_coord(p.coord), p.ir.success) ])
     }
-    suspend ir_chunk(L[-1].ir.resume, [ ir_Goto(ir_coord(p.coord), L[-2].ir.resume) ])
+    suspend ir_chunk(L[-1].ir.resume, [ ir_goback(p, L[-2]) ])
 
 end
 
@@ -1514,6 +1514,26 @@ procedure ir_opfn(coord, lhs, op, args, failLabel, site)
         failLabel := &null
     }
     return ir_OpFunction(coord, lhs, op, args, failLabel, site)
+end
+
+#  Return the failLabel of an operation that has x as the last operand to
+#  be evaluated: where x is resumed, or null if x is bounded.  In that case
+#  the operation cannot fail, or ast_sem would not have said that x is.
+procedure ir_retry(x)
+    return if ir_bounded(x) then &null else x.ir.resume
+end
+
+#  Return the instruction of p that goes back to the operand x when the next
+#  one has failed; it is never reached if x is bounded.
+procedure ir_goback(p, x)
+    return if ir_bounded(x) then ir_Unreachable(ir_coord(p.coord))
+           else ir_Goto(ir_coord(p.coord), x.ir.resume)
+end
+
+#  Succeed if x is an expression that nothing resumes.  (The ends that
+#  ir_make_sentinel adds to a list are not.)
+procedure ir_bounded(x)
+    return (\x.semantics).boundedness == "bounded"
 end
 
 procedure ir_init(p)
@@ -1659,6 +1679,11 @@ procedure ast2ir(parse, flagList)
         }
     }
     while p := @parse do {
+        #  If errors may be converted to failure, more can be resumed than
+        #  ast_sem has said.
+        if /ir_noerror2failure & type(p) == "a_ProcDecl" & \p.semantics then {
+            sem_bounded(p.code, "bounded", "errors")
+        }
         suspend ir(p)
     }
 end

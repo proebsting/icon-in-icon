@@ -21,6 +21,20 @@
 #		here, because nothing can resume it (for example, the control
 #		expression of an if, or a statement of a procedure body);
 #		"unbounded" if it may be resumed for further results.
+#		The context says so from above, and the results (below) of
+#		what is evaluated later say the rest.  If an operation is
+#		bounded and cannot itself fail, nothing resumes its last
+#		operand, nor any other whose later ones are all "one".  So
+#		f() is bounded in the statements "x := f()" and
+#		"x := f() + 1", and in "x := e + f()"; but not in
+#		"x := f() + g()", where g may fail, nor in "x := (f() > 1)",
+#		where the comparison may.
+#		Run-time errors are not counted, as for results.  A code
+#		generator that lets &error convert errors to failure must
+#		remember that an error in "f() + 1" then resumes f, though
+#		it is bounded.  (For this ast2ir -f works out boundedness
+#		again, with each operation that can raise an error taken to
+#		be able to fail: see sem_bounded.)
 #	needs
 #		how much of the expression's outcome its context uses:
 #		    "nothing"	neither its result nor whether it succeeds:
@@ -356,7 +370,7 @@ global sem_globals	# table: name declared at top level -> its kind
 global sem_global_decls	# table: name declared at top level -> declaring node
 global sem_scope	# table: name declared in procedure -> its scope
 global sem_local_decls	# table: name declared in procedure -> declaring node
-global sem_loops	# stack of [loop node, rv, bd, number of scans outside
+global sem_loops	# stack of [loop node, rv, number of scans outside
 			# it, part being decorated ("control" or "body"), nd]
 			# for the enclosing loops
 global sem_scans	# stack of the enclosing a_Scan nodes
@@ -489,12 +503,13 @@ procedure sem_proc(p)
     sem_scans := []
     sem_creates := []
 
-    sem_expr(p.code, "rval", "bounded")
+    sem_expr(p.code, "rval")
 
     p.semantics := sem_Proc(sort(sem_used["global"]), sort(sem_used["undeclared"]),
                       sort(sem_lvalues), sort(sem_copied),
                       sem_escape_list(sem_escapes(p.code)))
     sem_results(p.code)
+    sem_bounded(p.code, "bounded")
     sem_yields(p.code)
     sem_reach(p.code)
 end
@@ -557,19 +572,14 @@ end
 
 #  Decorate expression p and everything below it.
 #  rv is "rval" if only p's value is needed and null if p may be used as
-#  a variable.  bd is nonnull if p is bounded and null if it may be resumed.
-#  nd is what is needed of p: "nothing", "success", or "value", which is
-#  the default.
-procedure sem_expr(p, rv, bd, nd)
-    local i, c, saved_loops, saved_scans, scope, kind, use, bnd, scan
-    static bounded
-
-    initial bounded := "bounded"
+#  a variable.  nd is what is needed of p: "nothing", "success", or "value",
+#  which is the default.
+procedure sem_expr(p, rv, nd)
+    local i, c, saved_loops, saved_scans, scope, kind, use, scan
 
     /nd := "value"
 
     use := if /rv then "variable" else "value"
-    bnd := if /bd then "unbounded" else "bounded"
     scan := sem_scans[-1] | &null
 
     case type(p) of {
@@ -577,7 +587,7 @@ procedure sem_expr(p, rv, bd, nd)
         }
     "a_NoOp" | "a_Key" |
     "a_Intlit" | "a_Reallit" | "a_Stringlit" | "a_Csetlit": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         }
     "a_Ident": {
         if scope := \sem_scope[p.id] then {
@@ -600,84 +610,83 @@ procedure sem_expr(p, rv, bd, nd)
         }
         p.semantics := sem_Ident(scope, kind,
                                  \sem_local_decls[p.id] | sem_global_decls[p.id],
-                                 use, bnd, nd)
+                                 use, &null, nd)
         }
     "a_ProcCode": {
-        sem_expr(p.init, "rval", bounded)
-        sem_expr(p.body, "rval", bounded)
+        sem_expr(p.init, "rval")
+        sem_expr(p.body, "rval")
         }
     "a_Initial": {
         sem_loops := []
         sem_scans := []
-        sem_expr(p.expr, "rval", bounded, "nothing")
+        sem_expr(p.expr, "rval", "nothing")
         }
     "a_ProcBody": {
         sem_loops := []
         sem_scans := []
-        every sem_expr(!p.nexprList, "rval", bounded, "nothing")
+        every sem_expr(!p.nexprList, "rval", "nothing")
         }
     "a_Field": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         sem_expr(p.expr, rv)
         }
     "a_Scan": {
-        p.semantics := sem_Scan(scan, use, bnd, nd)
+        p.semantics := sem_Scan(scan, use, &null, nd)
         sem_expr(p.expr, if p.op == "?" then "rval" else &null)
         put(sem_scans, p)
-        sem_expr(p.body, rv, if p.op == "?" then bd else &null,
-                 if p.op == "?" then nd else "value")
+        sem_expr(p.body, rv, if p.op == "?" then nd else "value")
         pull(sem_scans)
         }
     "a_Limitation": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         sem_expr(p.limit, "rval")
-        sem_expr(p.expr, rv, bd, nd)
+        sem_expr(p.expr, rv, nd)
         }
     "a_Not": {
-        p.semantics := sem_Expr(use, bnd, nd)
-        sem_expr(p.expr, "rval", bounded, "success")
+        p.semantics := sem_Expr(use, &null, nd)
+        sem_expr(p.expr, "rval", "success")
         }
     "a_Alt": {
-        p.semantics := sem_Expr(use, bnd, nd)
-        every sem_expr(!p.eList, rv, bd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
+        every sem_expr(!p.eList, rv, nd)
         }
     "a_RepAlt": {
-        p.semantics := sem_Expr(use, bnd, nd)
-        sem_expr(p.expr, rv, bd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
+        sem_expr(p.expr, rv, nd)
         }
     "a_Case": {
-        p.semantics := sem_Expr(use, bnd, nd)
-        sem_expr(p.expr, "rval", bounded)
+        p.semantics := sem_Expr(use, &null, nd)
+        sem_expr(p.expr, "rval")
         every c := !p.clauseList do {
             sem_expr(c.expr, "rval")
-            sem_expr(c.body, rv, bd, nd)
+            sem_expr(c.body, rv, nd)
         }
-        sem_expr(p.dflt, rv, bd, nd)
+        sem_expr(p.dflt, rv, nd)
         }
     "a_If": {
-        p.semantics := sem_Expr(use, bnd, nd)
-        sem_expr(p.expr, "rval", bounded, "success")
-        sem_expr(p.thenexpr, rv, bd, nd)
-        sem_expr(p.elseexpr, rv, bd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
+        sem_expr(p.expr, "rval", "success")
+        sem_expr(p.thenexpr, rv, nd)
+        sem_expr(p.elseexpr, rv, nd)
         }
     "a_Sectionop": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         sem_expr(p.val, rv)
         sem_expr(p.left, "rval")
         sem_expr(p.right, "rval")
         }
     "a_Binop": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         if p.op == "&" then {
-            sem_expr(p.left, "rval", &null, "success")
-            sem_expr(p.right, rv, bd, nd)
+            sem_expr(p.left, "rval", "success")
+            sem_expr(p.right, rv, nd)
         } else {
             sem_expr(p.left, sem_rval(p.op, 2, 1, rv))
             sem_expr(p.right, sem_rval(p.op, 2, 2, rv))
         }
         }
     "a_Unop": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         if p.op == "@" then {
             sem_expr(p.operand, "rval")
         } else {
@@ -685,29 +694,29 @@ procedure sem_expr(p, rv, bd, nd)
         }
         }
     "a_ToBy": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         every sem_expr(p.fromexpr | p.toexpr | p.byexpr, "rval")
         }
     "a_Mutual": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         every i := 1 to *p.exprList - 1 do {
-            sem_expr(p.exprList[i], "rval", &null, "success")
+            sem_expr(p.exprList[i], "rval", "success")
         }
-        sem_expr(p.exprList[-1], rv, bd, nd)
+        sem_expr(p.exprList[-1], rv, nd)
         }
     "a_Compound": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         every i := 1 to *p.exprList - 1 do {
-            sem_expr(p.exprList[i], "rval", bounded, "nothing")
+            sem_expr(p.exprList[i], "rval", "nothing")
         }
-        sem_expr(p.exprList[-1], rv, bd, nd)
+        sem_expr(p.exprList[-1], rv, nd)
         }
     "a_ListConstructor": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         every sem_expr(!p.exprList, "rval")
         }
     "a_Call": {
-        p.semantics := sem_Expr(use, bnd, nd)
+        p.semantics := sem_Expr(use, &null, nd)
         sem_expr(p.fn, "rval")
         if type(p.args) == "a_CoexpList" then {
             # f{e1, e2} is f([create e1, create e2])
@@ -737,65 +746,65 @@ procedure sem_expr(p, rv, bd, nd)
         sem_expr(p.expr, &null)
         sem_loops := saved_loops
         c := pull(sem_creates)
-        p.semantics := sem_Create(sort(c[1]), sort(c[2]), use, bnd, nd)
+        p.semantics := sem_Create(sort(c[1]), sort(c[2]), use, &null, nd)
         }
     "a_Every": {
-        sem_enter_loop(p, rv, bd, nd)
-        sem_expr(p.expr, "rval", &null, "success")
-        sem_loops[-1][5] := "body"
-        sem_expr(p.body, "rval", bounded, "nothing")
+        sem_enter_loop(p, rv, nd)
+        sem_expr(p.expr, "rval", "success")
+        sem_loops[-1][4] := "body"
+        sem_expr(p.body, "rval", "nothing")
         pull(sem_loops)
         }
     "a_While" | "a_Until": {
-        sem_enter_loop(p, rv, bd, nd)
-        sem_expr(p.expr, "rval", bounded, "success")
-        sem_loops[-1][5] := "body"
-        sem_expr(p.body, "rval", bounded, "nothing")
+        sem_enter_loop(p, rv, nd)
+        sem_expr(p.expr, "rval", "success")
+        sem_loops[-1][4] := "body"
+        sem_expr(p.body, "rval", "nothing")
         pull(sem_loops)
         }
     "a_Repeat": {
-        sem_enter_loop(p, rv, bd, nd)
-        sem_loops[-1][5] := "body"
-        sem_expr(p.expr, "rval", bounded, "nothing")
+        sem_enter_loop(p, rv, nd)
+        sem_loops[-1][4] := "body"
+        sem_expr(p.expr, "rval", "nothing")
         pull(sem_loops)
         }
     "a_Suspend": {
         *sem_creates = 0 | semantic_error("invalid context for suspend", p.coord)
-        sem_enter_loop(p, rv, bd, nd)
+        sem_enter_loop(p, rv, nd)
         #  a suspended result may be a variable, as a returned one may
         sem_expr(p.expr, &null)
-        sem_loops[-1][5] := "body"
-        sem_expr(p.body, &null, bounded, "nothing")
+        sem_loops[-1][4] := "body"
+        sem_expr(p.body, &null, "nothing")
         pull(sem_loops)
         }
     "a_Return": {
         *sem_creates = 0 |
             semantic_error("invalid context for return or fail", p.coord)
-        p.semantics := sem_Return(scan, use, bnd, nd)
-        sem_expr(p.expr, &null, bounded)
+        p.semantics := sem_Return(scan, use, &null, nd)
+        sem_expr(p.expr, &null)
         }
     "a_Fail": {
         *sem_creates = 0 |
             semantic_error("invalid context for return or fail", p.coord)
-        p.semantics := sem_Return(scan, use, bnd, nd)
+        p.semantics := sem_Return(scan, use, &null, nd)
         }
     "a_Next": {
-        p.semantics := sem_Exit(sem_loops[-1][1], &null, sem_loops[-1][5],
-                                scan, use, bnd, nd) |
+        p.semantics := sem_Exit(sem_loops[-1][1], &null, sem_loops[-1][4],
+                                scan, use, &null, nd) |
             semantic_error("invalid context for next", p.coord)
         }
     "a_Break": {
         c := sem_loops[-1] |
             semantic_error("invalid context for break", p.coord)
         put(c[1].semantics.breaks, p)
-        p.semantics := sem_Exit(c[1], *c[1].semantics.breaks, c[5],
-                                scan, use, bnd, nd)
+        p.semantics := sem_Exit(c[1], *c[1].semantics.breaks, c[4],
+                                scan, use, &null, nd)
         # the operand of break is evaluated in place of the loop it exits
         saved_loops := sem_loops
         saved_scans := sem_scans
         sem_loops := sem_loops[1:-1]
-        sem_scans := sem_scans[1:c[4] + 1]
-        sem_expr(p.expr, c[2], c[3], c[6])
+        sem_scans := sem_scans[1:c[3] + 1]
+        sem_expr(p.expr, c[2], c[5])
         sem_loops := saved_loops
         sem_scans := saved_scans
         }
@@ -812,7 +821,7 @@ end
 #  with the elements as its operands, which may have other bits with 4.
 procedure sem_results(p)
     local r, c
-    static names, codes, unops, binops, keys
+    static names, codes, keys
 
     initial {
         names := ["one", "at_most_one", "any_number", "any_number", "none"]
@@ -821,11 +830,6 @@ procedure sem_results(p)
         codes["at_most_one"] := 1
         codes["any_number"] := 3
         codes["none"] := 4
-        #  What an operator adds to its operands.  One that is not here
-        #  counts as 3.
-        unops := table(3)
-        every unops["+" | "-" | "~" | "*" | "." | "^"] := 0
-        every unops["/" | "\\" | "?" | "@"] := 1
         #  The keywords of the Icon language.  One that is not here, such
         #  as a graphics keyword or one that a run-time system adds,
         #  counts as 3.  This says nothing of which keywords are valid.
@@ -841,12 +845,6 @@ procedure sem_results(p)
         keys["fail"] := 4
         every keys["allocated" | "collections" | "features" | "regions" |
                    "storage"] := 3
-        binops := table(3)
-        every binops["+" | "-" | "*" | "/" | "%" | "^" | "||" | "|||" |
-                     "++" | "--" | "**" | "&" | ":=" | ":=:"] := 0
-        every binops["<" | "<=" | "=" | ">=" | ">" | "~=" |
-                     "<<" | "<<=" | "==" | ">>=" | ">>" | "~==" |
-                     "===" | "~===" | "[]" | "@"] := 1
     }
 
     case type(p) of {
@@ -924,27 +922,11 @@ procedure sem_results(p)
                         ior(sem_results(p.left), sem_results(p.right))))
         }
     "a_Binop": {
-        r := ior(sem_results(p.left), sem_results(p.right))
-        c := p.op
-        if not member(binops, c) & c[-2:0] == ":=" then {
-            c := c[1:-2]        # an augmented assignment is as its operator
-        }
-        r := ior(r, binops[c])
-        # an assignment to a keyword can fail (&pos := 0), and only these
-        # left operands are known not to be one
-        if (p.op == ":=:" | p.op[-2:0] == ":=") &
-           not (type(p.left) == ("a_Ident" | "a_Field" | "a_Sectionop") |
-                (type(p.left) == "a_Binop" & p.left.op == "[]")) then {
-            r := ior(r, 1)
-        }
-        if p.op == ":=:" &
-           not (type(p.right) == ("a_Ident" | "a_Field" | "a_Sectionop") |
-                (type(p.right) == "a_Binop" & p.right.op == "[]")) then {
-            r := ior(r, 1)
-        }
+        r := ior(sem_operator(p), ior(sem_results(p.left),
+                                      sem_results(p.right)))
         }
     "a_Unop": {
-        r := ior(sem_results(p.operand), unops[p.op])
+        r := ior(sem_operator(p), sem_results(p.operand))
         }
     "a_ToBy": {
         every sem_results(p.fromexpr | p.toexpr | p.byexpr)
@@ -1001,6 +983,203 @@ procedure sem_results(p)
     }
     p.semantics.results := names[r + 1]
     return r
+end
+
+#  Return what the operator of the a_Binop or a_Unop p adds to its operands:
+#  the sum of 1 if it can itself fail and 2 if it may have to be resumed.
+procedure sem_operator(p)
+    local r, c
+    static unops, binops
+
+    initial {
+        #  An operator that is not here counts as 3.
+        unops := table(3)
+        every unops["+" | "-" | "~" | "*" | "." | "^"] := 0
+        every unops["/" | "\\" | "?" | "@"] := 1
+        binops := table(3)
+        every binops["+" | "-" | "*" | "/" | "%" | "^" | "||" | "|||" |
+                     "++" | "--" | "**" | "&" | ":=" | ":=:"] := 0
+        every binops["<" | "<=" | "=" | ">=" | ">" | "~=" |
+                     "<<" | "<<=" | "==" | ">>=" | ">>" | "~==" |
+                     "===" | "~===" | "[]" | "@"] := 1
+    }
+
+    if type(p) == "a_Unop" then {
+        return unops[p.op]
+    }
+    c := p.op
+    if not member(binops, c) & c[-2:0] == ":=" then {
+        c := c[1:-2]            # an augmented assignment is as its operator
+    }
+    r := binops[c]
+    if (p.op == ":=:" | p.op[-2:0] == ":=") & not sem_assignable(p) then {
+        r := ior(r, 1)
+    }
+    return r
+end
+
+#  Succeed if the assignment p, of any kind, cannot fail.  One to a keyword
+#  can (&pos := 0), and only these operands are known not to be one.  If
+#  errs is nonnull, an assignment that may raise a run-time error can fail.
+procedure sem_assignable(p, errs)
+    local x
+
+    every x := if type(p) == "a_Scan" then p.expr
+               else if p.op == (":=:" | "<->") then p.left | p.right
+               else p.left do {
+        if not (type(x) == "a_Ident" |
+                (/errs & (type(x) == ("a_Field" | "a_Sectionop") |
+                          (type(x) == "a_Binop" & x.op == "[]")))) then {
+            fail
+        }
+    }
+    return
+end
+
+#  Set the boundedness of every expression in p, which has been through
+#  sem_results.  bd is nonnull if p is bounded and null if it may be
+#  resumed.  Run-time errors are not counted, unless errs is nonnull: then
+#  an operation that can raise an error can fail, as it does when &error
+#  is not zero.  (ast2ir does this again, with errs, for its option -f.)
+procedure sem_bounded(p, bd, errs)
+    local c, always
+
+    always := "bounded"
+    if not (type(p) == ("null" | "a_ProcCode" | "a_ProcBody" | "a_Initial")) then {
+        p.semantics.boundedness := if /bd then "unbounded" else "bounded"
+    }
+
+    case type(p) of {
+    "null" | "a_NoOp" | "a_Key" | "a_Ident" | "a_Intlit" | "a_Reallit" |
+    "a_Stringlit" | "a_Csetlit" | "a_Fail" | "a_Next": {
+        }
+    "a_ProcCode": {
+        every sem_bounded(p.init | p.body, always, errs)
+        }
+    "a_ProcBody": {
+        every sem_bounded(!p.nexprList, always, errs)
+        }
+    "a_Initial" | "a_Not" | "a_Return" | "a_Repeat": {
+        sem_bounded(p.expr, always, errs)
+        }
+    "a_While" | "a_Until": {
+        every sem_bounded(p.expr | p.body, always, errs)
+        }
+    "a_Every" | "a_Suspend": {
+        sem_bounded(p.expr, &null, errs)
+        sem_bounded(p.body, always, errs)
+        }
+    "a_Break": {
+        # the operand is evaluated in place of the loop
+        c := p.semantics.target_loop.semantics.boundedness
+        sem_bounded(p.expr, if c == "bounded" then always else &null, errs)
+        }
+    "a_Create": {
+        sem_bounded(p.expr, &null, errs)
+        }
+    "a_Alt": {
+        every sem_bounded(!p.eList, bd, errs)
+        }
+    "a_RepAlt": {
+        sem_bounded(p.expr, bd, errs)
+        }
+    "a_Limitation": {
+        sem_bounded(p.limit, &null, errs)
+        sem_bounded(p.expr, bd, errs)
+        }
+    "a_If": {
+        sem_bounded(p.expr, always, errs)
+        every sem_bounded(p.thenexpr | p.elseexpr, bd, errs)
+        }
+    "a_Case": {
+        sem_bounded(p.expr, always, errs)
+        every c := !p.clauseList do {
+            sem_bounded(c.expr, &null, errs)
+            sem_bounded(c.body, bd, errs)
+        }
+        sem_bounded(p.dflt, bd, errs)
+        }
+    "a_Compound": {
+        every sem_bounded(p.exprList[1 to *p.exprList - 1], always, errs)
+        sem_bounded(p.exprList[-1], bd, errs)
+        }
+    #  The rest are operations.  One that is itself resumed, or that can
+    #  fail when it has its operands, resumes them.
+    "a_Mutual" | "a_ListConstructor": {
+        sem_bounded_ops(p.exprList, bd, errs)
+        }
+    "a_Field": {
+        sem_bounded(p.expr, if /errs then bd else &null, errs)
+        }
+    "a_Scan": {
+        if p.op ~== "?" & not sem_assignable(p, errs) then {
+            bd := &null
+        }
+        sem_bounded(p.body, bd, errs)
+        # (a subject that is not a string is an error)
+        sem_bounded(p.expr, if /errs & sem_sure(p.body) then bd else &null,
+                    errs)
+        }
+    "a_Unop": {
+        sem_bounded(p.operand,
+                    if /errs & iand(sem_operator(p), 1) = 0 then bd
+                    else &null, errs)
+        }
+    "a_Binop": {
+        if p.op == "&" then {
+            c := 1
+        } else if p.op == (":=" | ":=:" | "<-" | "<->") then {
+            # a bounded <- or <-> is not resumed, and so is as := or :=:
+            sem_assignable(p, errs) & c := 1
+        } else if /errs & iand(sem_operator(p), 1) = 0 then {
+            c := 1
+        }
+        sem_bounded_ops([p.left, p.right], if /c then &null else bd, errs)
+        }
+    #  These can always fail.
+    "a_Sectionop": {
+        every sem_bounded(p.val | p.left | p.right, &null, errs)
+        }
+    "a_ToBy": {
+        every sem_bounded(p.fromexpr | p.toexpr | p.byexpr, &null, errs)
+        }
+    "a_Call": {
+        sem_bounded(p.fn, &null, errs)
+        every sem_bounded(!p.args.exprList, &null, errs)
+        }
+    default: {
+        stop("ERROR: ast_sem: unexpected value in AST: ", image(p))
+        }
+    }
+    return
+end
+
+#  Set the boundedness of the operands L, which are evaluated in that order.
+#  bd is nonnull if nothing resumes the last of them.  Each of the others is
+#  resumed if the next one fails.
+procedure sem_bounded_ops(L, bd, errs)
+    local i
+
+    every i := *L to 1 by -1 do {
+        sem_bounded(L[i], bd, errs)
+        if not sem_sure(L[i], errs) then {
+            bd := &null
+        }
+    }
+    return
+end
+
+#  Succeed if x, which has been through sem_results, cannot fail.
+procedure sem_sure(x, errs)
+    if /x then {
+        return
+    }
+    if x.semantics.results == "one" &
+       (/errs | type(x) == ("a_NoOp" | "a_Key" | "a_Ident" | "a_Intlit" |
+                            "a_Reallit" | "a_Stringlit" | "a_Csetlit" |
+                            "a_Create")) then {
+        return
+    }
 end
 
 #  Return the results of an expression whose results are those of one of
@@ -1291,12 +1470,11 @@ procedure sem_none(x)
 end
 
 #  Decorate loop p and make it the innermost enclosing loop.
-procedure sem_enter_loop(p, rv, bd, nd)
+procedure sem_enter_loop(p, rv, nd)
     p.semantics := sem_Loop(sem_loops[-1][1] | &null, [],
                             sem_scans[-1] | &null,
-                            if /rv then "variable" else "value",
-                            if /bd then "unbounded" else "bounded", nd)
-    put(sem_loops, [p, rv, bd, *sem_scans, "control", nd])
+                            if /rv then "variable" else "value", &null, nd)
+    put(sem_loops, [p, rv, *sem_scans, "control", nd])
     return
 end
 
