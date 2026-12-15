@@ -15,12 +15,14 @@ more phase.
 The syntax tree:
 
 - **AST**, as JSON: plain (`iconf -a`), or decorated with the results of
-  the static analysis (`iconf -A`).  See [doc/ast.md](doc/ast.md).
+  the static analysis (`iconf -A`).  See [doc/ast.md](doc/ast.md)
+  and its [JSON Schema](tran/icon-ast.schema.json).
 
 Intermediate forms:
 
 - **IR**, the intermediate representation, as JSON: optimized
-  (`iconf -i`) or not (`iconf -i -P`).  See [doc/ir.md](doc/ir.md).
+  (`iconf -i`) or not (`iconf -i -P`).  See [doc/ir.md](doc/ir.md)
+  and its [JSON Schema](tran/icon-ir.schema.json).
 - **Ucode**, the same as `icont -c` writes, for Icon's own linker
   (`iconf -b`).  See [doc/icont.md](doc/icont.md).
 
