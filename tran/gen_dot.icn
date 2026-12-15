@@ -1,0 +1,179 @@
+#  gen_dot.icn -- create "dot" input from intermediate representation.
+
+global dot_emit_table
+
+procedure dot_emit(label, code)
+    dot_emit_table[label] := code
+end
+
+procedure dot_dump(i)
+    return map(ir_dump(i), "<>", "()")
+end
+
+#  Return the text of i for use in the label of a record-shaped node,
+#  inside double quotes: the characters that divide such a label into
+#  fields are escaped, as are quotes and backslashes.
+procedure dot_text(i)
+    local s
+
+    s := ""
+    ir_dump(i) ? {
+        while s ||:= tab(upto('"\\{}|<>')) do {
+            s ||:= "\\" || move(1)
+        }
+        s ||:= tab(0)
+    }
+    return s
+end
+
+procedure dot_output(t)
+    local label, code, lab, s, i, insn, invoked, resumes
+
+    # where each site is invoked: site id -> node and port
+    invoked := table()
+    every label := key(t) & code := t[label] do {
+        every i := 1 to *code do {
+            insn := code[i]
+            if type(insn) == ("ir_Call" | "ir_OpFunction" | "ir_Key") then {
+                invoked[(\insn.site).id] :=
+                    image(dot_dump(label)) || ":f" || i
+            }
+        }
+    }
+
+    # where each join may be resumed: join id -> list of labels
+    resumes := table()
+    every insn := !!t do {
+        if type(insn) == "ir_Deliver" then {
+            /resumes[insn.join.id] := []
+            put(resumes[insn.join.id], insn.resumeLabel)
+        }
+    }
+
+    every label := key(t) & code := t[label] do {
+        lab := image(dot_dump(label))
+        writes(lab)
+        writes(" [shape=record,label=")
+        s := "{ <f0> "
+        s ||:= dot_text(label) || ":"
+        every i := 1 to *code do {
+            s ||:= " |"
+            s ||:= "<f" || i || "> " || dot_text(code[i])
+        }
+        s ||:= " }"
+        writes("\"", s, "\"")
+        write("];")
+        every i := 1 to *code do {
+            insn := code[i]
+            case type(insn) of {
+            #  ir_MoveLabel and ir_IndirectGoto are only in code that
+            #  ir_lower (lower.icn) has rewritten for Jcon.  The cases are
+            #  kept so that such code can be drawn too.
+            "ir_MoveLabel" : {
+                # the label a later ir_IndirectGoto may go to
+                if type(\insn.lhs) == "ir_TmpLabel" then {
+                    write(image(dot_dump(insn.lhs)),
+                          " ->",
+                          image(dot_dump(insn.label)), " [style=dashed]")
+                }
+                }
+            "ir_IndirectGoto" : {
+                write(lab, ":f", i,
+                      " ->",
+                      image(dot_dump(insn.targetTmpLabel)), " [style=dashed]")
+                }
+            "ir_Goto" : {
+                write(lab, ":f", i, " ->", image(dot_dump(insn.targetLabel)))
+                }
+            "ir_Deliver" : {
+                write(lab, ":f", i, " ->",
+                      image(dot_dump(insn.join.successLabel)),
+                      " [label=deliver]")
+                }
+            "ir_ResumeJoin" : {
+                # to each place its join may continue at
+                every write(lab, ":f", i, " ->",
+                            image(dot_dump(!\resumes[insn.join.id])),
+                            " [label=resume,style=dashed]")
+                }
+            "ir_GotoIf" : {
+                write(lab, ":f", i, " ->", image(dot_dump(insn.thenLabel)),
+                      " [label=set]")
+                write(lab, ":f", i, " ->", image(dot_dump(insn.elseLabel)),
+                      " [label=clear]")
+                }
+            "ir_Field" |
+            "ir_OpFunction" |
+            "ir_Call" |
+            "ir_Key" |
+            "ir_ResumeSite" |
+            "ir_ResumeValue" : {
+                write(lab, ":f", i,
+                      " ->",
+                      image(dot_dump(\insn.failLabel)), " [label=failure]")
+                # from a resumption to the invocation it resumes
+                if type(insn) == "ir_ResumeSite" then {
+                    write(lab, ":f", i, " ->", \invoked[insn.site.id],
+                          " [label=resumes,style=dotted]")
+                }
+                }
+            "ir_Create" : {
+                write(lab, ":f", i,
+                      " ->",
+                      image(dot_dump(insn.coexpLabel)),
+                      " [label=coexpression]")
+                }
+            "ir_Succeed" : {
+                write(lab, ":f", i,
+                      " ->",
+                      image(dot_dump(\insn.resumeLabel)),
+                      " [label=resumeLabel]")
+                }
+            "ir_CoRet" : {
+                write(lab, ":f", i,
+                      " ->",
+                      image(dot_dump(insn.resumeLabel)),
+                      " [label=resumeLabel]")
+                }
+            "ir_EnterInit" : {
+                write(lab, ":f", i,
+                      " ->",
+                      image(dot_dump(insn.startLabel)),
+                      " [label=start]")
+                }
+            }
+        }
+    }
+end
+
+procedure dot_function(name, params, accumulate, locals, statics, code,
+                       codestart, coord)
+    local i
+
+    write("digraph ", name, " {")
+    write("ratio=auto;")
+    write("page=\"8.5,11\";")
+    dot_emit_table := table()
+    every i := !code do {
+        dot_emit_table[i.label] := i.insnList
+    }
+    dot_output(dot_emit_table)
+    write("}")
+end
+
+procedure dot_File(irgen, flagList)
+    local p
+    while p := @irgen do {
+        case type(p) of {
+        "ir_Global" : { }
+        "ir_Record" : { }
+        "ir_Invocable" : { }
+        "ir_Link" : { }
+        "ir_Function" : {
+            dot_function(p.name, p.paramList, p.accumulate, p.localList,
+                         p.staticList, p.codeList, p.codeStart)
+        }
+        default: runerr(500, p)
+        }
+    }
+end

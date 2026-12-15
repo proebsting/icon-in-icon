@@ -1,0 +1,269 @@
+#  ast_json.icn -- pipeline phase that writes the abstract syntax tree as JSON
+#
+#  usage:  ... : parse : ast_json [-out:FILE] [-pretty] [: ast2ir ...]
+#
+#	-out:FILE	write to FILE instead of standard output
+#
+#	-pretty		indent the output, one field per line
+#
+#  FILE is written only once the whole tree has arrived, so that a source
+#  file with an error leaves no file rather than part of a document.  Any
+#  earlier FILE is removed at the start for the same reason.
+#
+#  The phase passes every declaration through unchanged, so it can end a
+#  pipeline or sit in the middle of one.  It writes one JSON document:
+#
+#	{"format":"jcon-ast","version":1,"revision":0,
+#	 "source_file":"prog.icn","declarations":[...]}
+#
+#  "source_file" is the file given to preproc; "declarations" holds the
+#  top-level declarations in source order.  "version" and "revision" say
+#  which form of the format this is; ast.icn defines them and gives the
+#  rule for changing them.
+#
+#  jcon-ast.schema.json, a JSON Schema, describes the format member by
+#  member and is the reference for other tools.  The rest of this comment
+#  explains how the format follows from the translator's records.
+#
+#  Member names are the field names of the translator's own records, so
+#  ast.icn and ast_sem.icn are the reference for them.  Every object has a
+#  "type" that says which record it is:
+#
+#  AST node (ast.icn)
+#	"type" is the record name without its "a_" prefix.  It is followed
+#	by "node_id", which is unique within the document, and then the
+#	record's other fields in declaration order.  The "ir" field, which
+#	is scratch space for the code generators, is left out.  The
+#	"semantics" field appears only where the ast_sem phase, if it ran
+#	before this one, set it.
+#
+#  semantic information (the sem_ records in ast_sem.icn)
+#	"type" is the record name with its "sem_" prefix replaced by a
+#	"Semantics" suffix: sem_Ident is "IdentSemantics".  It is followed
+#	by the record's fields.
+#
+#  reference to a node
+#	Where semantic information refers to another node of the tree, that
+#	node is not repeated; the field's value is
+#	{"type":"NodeReference","node_id":N}.
+#
+#  coordinate (lex_coordinate in lexer.icn)
+#	{"type":"Coordinate","file":...,"line":...,"column":...}
+#
+#  The json_ast phase (see json_ast.icn) reads this format back.
+#  Other field values are encoded as follows:
+#
+#	list		array
+#	&null		null
+#	string		string
+#	cset		string of its members in sorted order; but the
+#			value of a cset literal ("str" of a Csetlit) is
+#			its characters in the order they were written,
+#			repeats included
+#	integer		number, however large; see "source_text" for the
+#			original
+#	real		number
+#
+#  Icon strings are sequences of 8-bit characters.  Each character is
+#  written as the Unicode code point of the same number, so a string
+#  literal that holds UTF-8 text in the source appears here as its
+#  individual bytes.  Characters outside printable ASCII are written
+#  as \u00XX escapes; the output itself is plain ASCII.
+#
+#  The tree describes the program as the parser saw it, after preprocessing:
+#  $include'd declarations are present (their coords name the included file)
+#  and where a $define'd name was used, the text and columns are those of
+#  its expansion.
+#
+#  String and cset literals have had their escapes processed and integer
+#  literals their radix applied.  (A cset literal keeps the order of its
+#  characters because the ucode generator, like icont, writes a cset
+#  constant as it was written; a reader that wants the cset need only
+#  take the string for a set of characters.)  Each literal's "source_text" field holds
+#  the literal exactly as written in the source, including any quotes.
+
+global ast_json_file		# output file
+global ast_json_names		# table: record type -> list of field names
+
+procedure ast_json(parse, flagList)
+    local k, p, fname, nl, n, text
+
+    ast_json_file := &output
+    every k := !\flagList do k ? {
+        if ="-out:" then {
+            fname := tab(0)
+        } else if ="-pretty" & pos(0) then {
+            nl := "\n "
+        } else {
+            stop("ERROR: ast_json: unrecognized option ", k)
+        }
+    }
+    if \fname then {
+        remove(fname)
+        text := []
+    }
+    ast_json_names := table()
+
+    n := 0
+    while p := @parse do {
+        if (n +:= 1) = 1 then {
+            ast_json_put(text, ast_json_header(p))
+        } else {
+            ast_json_put(text, ",")
+        }
+        ast_json_put(text, (\nl | "\n") || ast_json_value(p, nl))
+        suspend p
+    }
+    if n = 0 then {
+        ast_json_put(text, ast_json_header())
+    }
+    ast_json_put(text, "\n]}\n")
+    if \fname then {
+        ast_json_file := open(fname, "w") |
+            stop("ERROR: ast_json: cannot write ", fname)
+        every writes(ast_json_file, !text)
+        close(ast_json_file)
+    }
+end
+
+#  Write s to standard output, or hold it in the list text if there is one.
+procedure ast_json_put(text, s)
+    if \text then {
+        put(text, s)
+    } else {
+        writes(ast_json_file, s)
+    }
+    return
+end
+
+#  Return everything that precedes the first declaration, which is p.
+procedure ast_json_header(p)
+    local fname
+
+    fname := \preproc_main_filename | (\(\p).coord).file
+    return "{\"format\":\"jcon-ast\",\"version\":" || ast_format_version() ||
+           ",\"revision\":" || ast_format_revision() || ",\"source_file\":" ||
+           ast_json_value(fname) || ",\"declarations\":["
+end
+
+#  Return x as JSON text.  If nl is nonnull the text is indented, and nl is
+#  the newline and indentation that begins each line of x's contents.
+#  If insem is nonnull, x is part of a sem_ record, where tree nodes are
+#  written as references.
+procedure ast_json_value(x, nl, insem)
+    local s, sep, inner, names, i
+
+    case type(x) of {
+        "null":     return "null"
+        "string":   return ast_json_string(x)
+        "cset":     return ast_json_string(string(x))
+        "integer":  return string(x)
+        "real":     return ast_json_real(x)
+        "list": {
+            if *x = 0 then {
+                return "[]"
+            }
+            inner := \nl || " "
+            s := "["
+            sep := ""
+            every i := 1 to *x do {
+                s ||:= sep || (\inner | "") ||
+                       ast_json_value(x[i], inner, insem)
+                sep := ","
+            }
+            return s || (\nl | "") || "]"
+        }
+        "lex_coordinate": {
+            return "{\"type\":\"Coordinate\",\"file\":" ||
+                   ast_json_string(x.file) ||
+                   ",\"line\":" || x.line || ",\"column\":" || x.column || "}"
+        }
+    }
+
+    names := ast_json_fields(x) |
+        stop("ERROR: ast_json: unexpected value in AST: ", image(x))
+    if match("sem_", type(x)) then {
+        insem := 1
+        s := "{" || (\(inner := \nl || " ") | "") || "\"type\":" ||
+             ast_json_string(type(x)[5:0] || "Semantics")
+    } else if \insem then {
+        return "{\"type\":\"NodeReference\",\"node_id\":" ||
+               ast_json_value(x.node_id) || "}"
+    } else {
+        s := "{" || (\(inner := \nl || " ") | "") || "\"type\":" ||
+             ast_json_string(type(x)[3:0]) || "," || (\inner | "") ||
+             "\"node_id\":" || ast_json_value(x.node_id)
+    }
+    every i := 1 to *x do {
+        if names[i] == ("ir" | "node_id") |
+           (names[i] == "semantics" & /x[i]) then {
+            next
+        }
+        s ||:= "," || (\inner | "") || ast_json_string(names[i]) || ":" ||
+               if i = 1 & type(x) == "a_Csetlit" then
+                   #  the characters as written, which the parser noted
+                   ast_json_string(\(\parse_note)[x] | string(x[i]))
+               else
+                   ast_json_value(x[i], inner, insem)
+    }
+    return s || (\nl | "") || "}"
+end
+
+#  Return the field names of record x; fail if x is not an AST node or
+#  the semantic information of one.
+procedure ast_json_fields(x)
+    local names, t
+
+    t := type(x)
+    if names := \ast_json_names[t] then {
+        return names
+    }
+    if not (match("record " || ("a_" | "sem_"), image(x))) then {
+        fail
+    }
+    names := []
+    every put(names, name(!x) ? (tab(upto('.')) & move(1) & tab(0)))
+    ast_json_names[t] := names
+    return names
+end
+
+#  Return real number r as a JSON number, or null if it has no JSON form.
+procedure ast_json_real(r)
+    local s
+
+    s := string(r)
+    if s ? ((="-" | "") & any(&digits) & tab(many(&digits ++ '.eE+-')) &
+            pos(0)) then {
+        return s
+    }
+    return "null"
+end
+
+#  Return string s as a JSON string.
+procedure ast_json_string(s)
+    local r, c
+    static plain, hex, esc
+
+    initial {
+        plain := cset(&ascii[33:128]) -- '"\\'
+        hex := "0123456789abcdef"
+        esc := table()
+        esc["\""] := "\\\""
+        esc["\\"] := "\\\\"
+        esc["\b"] := "\\b"
+        esc["\f"] := "\\f"
+        esc["\n"] := "\\n"
+        esc["\r"] := "\\r"
+        esc["\t"] := "\\t"
+    }
+
+    r := "\""
+    s ? while not pos(0) do {
+        if r ||:= tab(many(plain)) then {
+            next
+        }
+        c := move(1)
+        r ||:= \esc[c] | ("\\u00" || hex[ord(c) / 16 + 1] || hex[ord(c) % 16 + 1])
+    }
+    return r || "\""
+end

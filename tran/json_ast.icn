@@ -1,0 +1,315 @@
+#  json_ast.icn -- pipeline phase that reads a syntax tree written as JSON
+#
+#  usage:  json_ast [FILE] : ...
+#
+#  The phase starts a pipeline in place of "preproc FILE : yylex : parse".
+#  It reads a document in the format that ast_json writes (see ast_json.icn),
+#  from FILE or from standard input, and generates its declarations.
+#  Semantic information ("semantics" fields) is restored if present.
+#
+#  The document need not come from ast_json, so:
+#    - object members may be in any order, and members whose value would be
+#      null may be left out, including "node_id"; nodes without ids are
+#      given unused ones
+#    - an unknown "type", a member that the type does not have, a duplicate
+#      "node_id", or a "NodeReference" to a missing node is an error
+#    - the "version" must be this translator's (see ast.icn).  A missing
+#      "revision" counts as 0; if the revision is later than this
+#      translator's, members that a type does not have are ignored
+#      instead of being errors
+#    - nothing else is checked.  In particular the code generators expect
+#      nodes to have coords, and any "semantics" are taken on trust; rerun
+#      ast_sem after changing a tree.
+#
+#  A real literal's value is taken from its "source_text" when that text
+#  denotes the number given as its value, because the text is exact and
+#  the number may have been rounded when it was written.
+
+#  a reference to a node, until it is resolved
+record json_NodeReference(node_id)
+
+global json_fname		# name of the file being read, for messages
+global json_reader		# name of the reading phase, for messages;
+				# json_ast if null
+global json_newer		# nonnull if the document's revision is later
+				# than this reader's
+global json_names		# table: record type -> table: field name -> index
+global json_nodes		# table: node_id -> node
+global json_unnumbered		# list of nodes that came without a node_id
+global json_fixups		# [record, field index] pairs that hold
+				# a json_NodeReference
+
+procedure json_ast(dummy, args)
+    local f, text, doc, decls, p, r, n
+
+    json_reader := "json_ast"
+    json_fname := args[1] | "standard input"
+    f := open(\args[1]) | (/args[1] & &input) |
+        stop("ERROR: json_ast: cannot open ", args[1])
+    text := ""
+    while text ||:= reads(f, 65536)
+    close(&input ~=== f)
+
+    text ? {
+        doc := json_parse()
+        json_space()
+        pos(0) | json_syntax("text follows the document")
+    }
+    type(doc) == "table" | json_error("the document is not an object")
+    doc["format"] === "jcon-ast" |
+        json_error("the document's format is not \"jcon-ast\"")
+    doc["version"] === ast_format_version() |
+        json_error("unsupported version " || image(doc["version"]))
+    n := 0
+    if \doc["revision"] then {
+        n := (type(doc["revision"]) == "integer" & doc["revision"]) |
+            json_error("the document's revision is not an integer")
+    }
+    json_newer := if n > ast_format_revision() then 1 else &null
+    type(doc["declarations"]) == "list" | json_error("there is no \"declarations\" array")
+    text := &null
+
+    json_names := table()
+    json_nodes := table()
+    json_unnumbered := []
+    json_fixups := []
+    decls := json_build(doc["declarations"])
+
+    every r := !json_fixups do {
+        r[1][r[2]] := \json_nodes[r[1][r[2]].node_id] |
+            json_error("\"NodeReference\" to node_id " || r[1][r[2]].node_id ||
+                       ", which no node has")
+    }
+    n := 0
+    every n <:= key(json_nodes)
+    every (!json_unnumbered).node_id := (n +:= 1)
+
+    preproc_main_filename := doc["source_file"]
+    json_nodes := json_unnumbered := json_fixups := doc := &null
+    suspend !decls
+end
+
+#  Return the tree for parsed JSON value v.
+procedure json_build(v)
+    local L, t, r, names, k, i, x, j
+
+    case type(v) of {
+        "list": {
+            L := []
+            every put(L, json_build(!v))
+            return L
+        }
+        "table": {
+        }
+        default: {
+            return v
+        }
+    }
+
+    t := v["type"]
+    type(t) == "string" | json_error("an object has no \"type\" string")
+    if t == "Coordinate" then {
+        return lex_coordinate(v["file"], v["line"], v["column"])
+    }
+    if t == "NodeReference" then {
+        return json_NodeReference(integer(v["node_id"])) |
+            json_error("a \"NodeReference\" has no integer \"node_id\"")
+    }
+
+    r := json_new(t)
+    names := json_names[type(r)]
+    every k := key(v) do {
+        if k == "type" then {
+            next
+        }
+        if not (i := \names[k]) then {
+            if \json_newer then {
+                next
+            }
+            json_error("a " || image(t) || " has no member " || image(k))
+        }
+        r[i] := x := json_build(v[k])
+        if type(x) == "json_NodeReference" then {
+            put(json_fixups, [r, i])
+        } else if type(x) == "list" then {
+            # a list of references, such as a loop's breaks
+            every j := 1 to *x do {
+                if type(x[j]) == "json_NodeReference" then {
+                    put(json_fixups, [x, j])
+                }
+            }
+        }
+    }
+
+    case t of {
+        "Csetlit": {
+            #  keep the characters as written, as the parser does
+            /parse_note := table()
+            parse_note[r] := r.str
+            r.str := cset(r.str)
+        }
+        "Intlit": {
+            r.int := integer(r.int)
+        }
+        "Reallit": {
+            r.real := real(r.real)
+            if string(x := real(\r.source_text)) == string(r.real) then {
+                r.real := x
+            }
+        }
+    }
+
+    if match("a_", type(r)) then {
+        if /r.node_id then {
+            put(json_unnumbered, r)
+        } else {
+            r.node_id := integer(r.node_id) |
+                json_error("a \"node_id\" is not an integer")
+            (/json_nodes[r.node_id] := r) |
+                json_error("two nodes have node_id " || r.node_id)
+        }
+    }
+    return r
+end
+
+#  Return a new, empty record for JSON type t.
+procedure json_new(t)
+    local cons, r, names, i
+
+    cons := if t[-9:0] == "Semantics" then "sem_" || t[1:-9] else "a_" || t
+    cons := proc(cons) | json_error("unknown type " || image(t))
+    r := cons()
+    match("record " || ("a_" | "sem_"), image(r)) |
+        json_error("unknown type " || image(t))
+    if /json_names[type(r)] then {
+        names := table()
+        i := 0
+        every names[name(!r) ? (tab(upto('.')) & move(1) & tab(0))] := (i +:= 1)
+        delete(names, "ir")
+        json_names[type(r)] := names
+    }
+    return r
+end
+
+#
+#  JSON parsing.  These procedures scan &subject.  Objects become tables,
+#  arrays lists, strings strings, numbers integers or reals, true 1, and
+#  false and null &null.
+#
+
+procedure json_parse()
+    local v, k
+    static digits
+
+    initial digits := &digits ++ '+-.eE'
+
+    json_space()
+    if ="{" then {
+        v := table()
+        json_space()
+        if ="}" then {
+            return v
+        }
+        repeat {
+            json_space()
+            k := json_string() | json_syntax("expected a member name")
+            json_space()
+            =":" | json_syntax("expected \":\"")
+            v[k] := json_parse()
+            json_space()
+            if ="}" then {
+                return v
+            }
+            ="," | json_syntax("expected \",\" or \"}\"")
+        }
+    } else if ="[" then {
+        v := []
+        json_space()
+        if ="]" then {
+            return v
+        }
+        repeat {
+            put(v, json_parse())
+            json_space()
+            if ="]" then {
+                return v
+            }
+            ="," | json_syntax("expected \",\" or \"]\"")
+        }
+    } else if v := json_string() then {
+        return v
+    } else if v := tab(many(digits)) then {
+        return (if upto('.eE', v) then real(v) else integer(v)) |
+            json_syntax("invalid number " || v)
+    } else if ="null" | ="false" then {
+        return
+    } else if ="true" then {
+        return 1
+    }
+    json_syntax("expected a value")
+end
+
+procedure json_space()
+    tab(many(' \t\r\n'))
+    return
+end
+
+#  Scan a JSON string and return its value; fail if there is none here.
+#  Characters must fit in 8 bits, as Icon's do.
+procedure json_string()
+    local s, c, n
+    static special, esc
+
+    initial {
+        special := '"\\' ++ &cset[129:0]
+        esc := table()
+        esc["\""] := "\""
+        esc["\\"] := "\\"
+        esc["/"] := "/"
+        esc["b"] := "\b"
+        esc["f"] := "\f"
+        esc["n"] := "\n"
+        esc["r"] := "\r"
+        esc["t"] := "\t"
+    }
+
+    ="\"" | fail
+    s := ""
+    repeat {
+        s ||:= tab(upto(special)) | json_syntax("unterminated string")
+        c := move(1)
+        if c == "\"" then {
+            return s
+        } else if c == "\\" then {
+            c := move(1) | json_syntax("unterminated string")
+            if c == "u" then {
+                n := integer("16r" || move(4)) | json_syntax("invalid \\u escape")
+            } else {
+                s ||:= \esc[c] | json_syntax("invalid escape \\" || c)
+                next
+            }
+        } else {
+            # a character written directly in UTF-8
+            n := ord(c)
+            if n >= 16rC0 then {
+                n := (n - 16rC0) * 64 + (ord(move(1)) - 16r80) |
+                    json_syntax("invalid UTF-8")
+            }
+        }
+        s ||:= char(255 >= n) |
+            json_syntax("a string has a character that does not fit in 8 bits")
+    }
+end
+
+#  Report a problem with the text at the current scanning position.
+procedure json_syntax(msg)
+    local line
+
+    line := 1
+    every find("\n", &subject, 1, &pos) do line +:= 1
+    json_error("line " || line || ": " || msg)
+end
+
+procedure json_error(msg)
+    stop("ERROR: ", \json_reader | "json_ast", ": ", json_fname, ": ", msg)
+end

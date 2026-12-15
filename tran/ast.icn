@@ -1,0 +1,107 @@
+#  ast.icn -- record definitions for Abstract Syntax Tree nodes
+#
+#  Every node has these fields besides its own:
+#	ir	scratch space for the code generators; null after parsing
+#	semantics
+#		semantic information, set by the ast_sem phase (see
+#		ast_sem.icn); null after parsing
+#	node_id	an integer that identifies the node within its source file.
+#		The parser numbers nodes from 1 in source order, parents
+#		before children.
+
+#  An error in the source program, found by the lexer, the parser or
+#  ast_sem.  The translator writes the message and stops.  A program
+#  that uses these phases as a library (see interp/) may set
+#  front_error_hook to a procedure: it is called with the message in
+#  place of stopping, and it must not return.
+global front_error_hook
+
+procedure front_error(msg)
+    (\front_error_hook)(msg)
+    stop(msg)
+end
+
+record a_NoOp(coord, ir, semantics, node_id)
+record a_Field(expr, field, coord, ir, semantics, node_id)
+record a_Scan(op, expr, body, coord, ir, semantics, node_id)
+record a_Limitation(expr, limit, coord, ir, semantics, node_id)
+record a_Not(expr, coord, ir, semantics, node_id)
+record a_CoexpList(exprList, coord, ir, semantics, node_id)
+record a_Alt(eList, coord, ir, semantics, node_id)
+record a_RepAlt(expr, coord, ir, semantics, node_id)
+record a_Case(expr, clauseList, dflt, coord, ir, semantics, node_id)
+record a_Cclause(expr, body, coord, ir, semantics, node_id)
+record a_Every(expr, body, coord, ir, semantics, node_id)
+record a_Sectionop(op, val, left, right, coord, ir, semantics, node_id)
+record a_Binop(op, left, right, coord, ir, semantics, node_id)
+record a_Unop(op, operand, coord, ir, semantics, node_id)
+record a_Global(idList, coord, ir, semantics, node_id)
+record a_If(expr, thenexpr, elseexpr, coord, ir, semantics, node_id)
+record a_Initial(expr, coord, ir, semantics, node_id)
+record a_Invocable(invocList, coord, ir, semantics, node_id)
+#  an invocable operand written with a number of operands, as in "+":2;
+#  name is an a_Stringlit and arity an a_Intlit
+record a_InvocOp(name, arity, coord, ir, semantics, node_id)
+record a_Link(linkfileList, coord, ir, semantics, node_id)
+#  literals also carry source_text, the literal exactly as written in the source
+record a_Intlit(int, coord, ir, source_text, semantics, node_id)
+record a_Reallit(real, coord, ir, source_text, semantics, node_id)
+record a_Stringlit(str, coord, ir, source_text, semantics, node_id)
+record a_Csetlit(str, coord, ir, source_text, semantics, node_id)
+record a_Locals(idList, coord, ir, semantics, node_id)
+record a_Statics(idList, coord, ir, semantics, node_id)
+record a_ProcDecl(ident, paramList, accumulate, localsList, code, coord,
+                  endcoord, ir, semantics, node_id)
+record a_ProcBody(nexprList, coord, ir, semantics, node_id)
+record a_ProcCode(init, body, coord, ir, semantics, node_id)
+record a_Record(ident, idlist, coord, ir, semantics, node_id)
+record a_Repeat(expr, coord, ir, semantics, node_id)
+record a_Return(expr, coord, ir, semantics, node_id)
+record a_Fail(coord, ir, semantics, node_id)
+record a_Suspend(expr, body, coord, ir, semantics, node_id)
+record a_Until(expr, body, coord, ir, semantics, node_id)
+record a_While(expr, body, coord, ir, semantics, node_id)
+record a_Create(expr, coord, ir, semantics, node_id)
+record a_Ident(id, coord, ir, semantics, node_id)
+record a_Next(coord, ir, semantics, node_id)
+record a_Break(expr, coord, ir, semantics, node_id)
+record a_ToBy(fromexpr, toexpr, byexpr, coord, ir, semantics, node_id)
+record a_Mutual(exprList, coord, ir, semantics, node_id)
+record a_Compound(exprList, coord, ir, semantics, node_id)
+record a_ListConstructor(exprList, coord, ir, semantics, node_id)
+record a_Key(id, coord, ir, semantics, node_id)
+record a_Arglist(exprList, coord, ir, semantics, node_id)
+record a_Call(fn, args, coord, ir, semantics, node_id)
+
+#  The version and revision of the JSON form of the tree, which ast_json
+#  writes and json_ast reads.  jcon-ast.schema.json describes the format
+#  and must be changed along with these, by this rule:
+#
+#  version	is raised when a change could make an existing reader
+#		misread a document: a member or type is removed or renamed,
+#		its meaning or encoding changes, or a new type of node can
+#		appear.  That includes any change to the fields of the
+#		records above other than adding one.
+#  revision	is raised when members are added that an existing reader
+#		can safely ignore, and returns to 0 with each new version.
+#
+#  A reader refuses a document whose version it does not know.  It accepts
+#  a later revision of a version it knows, ignoring unknown members.
+
+procedure ast_format_version()
+    return 1
+end
+
+procedure ast_format_revision()
+    return 0
+end
+
+#  Return the text that denotes the value of the real literal p, whose value
+#  is a real.  The source text is used where it denotes the same value,
+#  because converting a real to a string can lose digits.
+procedure ast_real_text(p)
+    if real(\p.source_text) = p.real then {
+        return p.source_text
+    }
+    return string(p.real)
+end

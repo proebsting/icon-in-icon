@@ -1,0 +1,537 @@
+#  preprocessor.icn -- the Icon preprocessor.
+#
+#  This follows the preprocessor of the Icon translator (src/common/ipp.c
+#  in the Icon distribution) rule for rule, so that the two accept the
+#  same input and hand the same text to the lexical analyzer.  That
+#  includes behavior one might not expect; the notes marked "as in icont"
+#  say where.
+#
+#  The original preprocessor was written by Bob Alexander.  It was
+#  largely replaced in 2026 by this one, to make it agree with icont;
+#  the original is in the history of this file.
+#
+#  preproc(dummy, [fname, flags...]) generates the preprocessed lines of
+#  a file.  The flag "-icon" predefines the symbols that icont predefines
+#  on this system, in place of the ones that describe Jcon.
+#
+#  preprocessor(fname, predefined_syms) does the work; the table gives
+#  the predefined symbols and their values.
+#
+#  The lines generated are the source lines after substitution.  A line
+#  that holds a directive comes out empty, or as a comment of the form
+#      #line n "file"
+#  which says that the line after it is line n+1 of the file; yylex acts
+#  on those.  Directives:
+#      $define name text       $undef name
+#      $ifdef name             $ifndef name
+#      $else                   $endif
+#      $include "file"         $line n ["file"]
+#      $error text
+#
+#  $include looks in the current directory, then in the directory of the
+#  file named on the command line, then in the directories of LPATH.
+
+global preproc_main_filename	# file named on the command line (kept after EOF)
+global preproc_err_count	# number of errors reported
+
+global preproc_defs		# table of definitions
+global preproc_inuse		# set of the names being expanded
+global preproc_files		# stack of open files; the current one is first
+global preproc_cur		# the current file
+global preproc_ifdepth		# depth of $if nesting
+global preproc_out		# what the line being processed turns into
+global preproc_path		# list of directories to search
+global preproc_eof		# non-null once a character has ended the input
+
+record preproc_file(name, lno, lines, ifdepth)
+
+#  The predefined symbols of Jcon.
+procedure predefs()
+    local t
+
+    t := table()
+    t["_UNIX"] := "1"
+    t["_JAVA"] := "1"
+    $ifdef _MACINTOSH
+	t["_MACINTOSH"] := "1"
+    $endif
+    t["_ASCII"] := "1"
+    t["_CO_EXPRESSIONS"] := "1"
+    t["_DYNAMIC_LOADING"] := "1"
+    t["_PIPES"] := "1"
+    t["_LARGE_INTEGERS"] := "1"
+    t["_SYSTEM_FUNCTION"] := "1"
+    # there is no predefn for "environment variables" feature
+    return t
+end
+
+#  The predefined symbols of icont, which follow from the features of the
+#  Icon system that is running this program.
+procedure predefs_icon()
+    local t, names, f
+
+    names := table()
+    names["UNIX"] := "_UNIX"
+    names["Macintosh"] := "_MACINTOSH"
+    names["Haiku"] := "_HAIKU"
+    names["MS Windows"] := "_MS_WINDOWS"
+    names["Cygwin"] := "_CYGWIN"
+    names["ASCII"] := "_ASCII"
+    names["co-expressions"] := "_CO_EXPRESSIONS"
+    names["dynamic loading"] := "_DYNAMIC_LOADING"
+    names["external values"] := "_EXTERNAL_VALUES"
+    names["keyboard functions"] := "_KEYBOARD_FUNCTIONS"
+    names["large integers"] := "_LARGE_INTEGERS"
+    names["pipes"] := "_PIPES"
+    names["system function"] := "_SYSTEM_FUNCTION"
+    names["graphics"] := "_GRAPHICS"
+    names["X Windows"] := "_X_WINDOW_SYSTEM"
+    t := table()
+    t["_V9"] := "1"
+    every f := &features do
+        t[\names[f]] := "1"
+    return t
+end
+
+procedure preproc(dummy, args)
+    suspend preprocessor(args[1],
+                         if !args == "-icon" then predefs_icon() else predefs())
+end
+
+procedure preprocessor(fname, predefined_syms)
+    local line, held, out
+
+    preproc_main_filename := fname
+    preproc_err_count := 0
+    preproc_defs := \predefined_syms | table()
+    preproc_inuse := set()
+    preproc_files := []
+    preproc_ifdepth := 0
+    preproc_path := preproc_compute_path(fname)
+    preproc_out := []
+    preproc_eof := &null
+    preproc_open(fname) | stop("ERROR:  Could not open file ", image(fname))
+
+    held := ""			# text of a line cut short by a NUL character
+    repeat {
+        while out := get(preproc_out) do
+            suspend out
+        if \preproc_eof then
+            break
+        if line := get(preproc_cur.lines) then {
+            preproc_cur.lno +:= 1
+            line ? {
+                tab(many(' \t\n\v\f\r'))
+                if (="$" & (any(~preproc_punct()) | match(" ") | pos(0))) then
+                    preproc_directive(tab(0))
+                else if (&pos := 1, match("#line ")) then
+                    preproc_directive(line[2:0], 1)
+                else if (&pos := 1, out := tab(upto('\0'))) then
+                    #  As in icont, a NUL character ends the line, and what
+                    #  follows it, and the line break, are lost.
+                    held ||:= preproc_expand(out, 1)
+                else {
+                    held ||:= preproc_expand(line, 1)
+                    if /preproc_eof | *held > 0 then
+                        put(preproc_out, held)
+                    held := ""
+                }
+            }
+        } else {
+            if preproc_cur.ifdepth ~= preproc_ifdepth then {
+                preproc_error("unterminated $if")
+                preproc_ifdepth := preproc_cur.ifdepth
+            }
+            pop(preproc_files)
+            if preproc_cur := preproc_files[1] then
+                preproc_pushline()
+            else
+                break
+        }
+    }
+    if *held > 0 then
+        suspend held
+    if preproc_err_count > 0 then
+        stop()			# force error exit (abruptly)
+end
+
+#  The characters for which C's ispunct() is true.
+procedure preproc_punct()
+    static punct
+    initial punct := &ascii[34:128] -- &letters -- &digits
+    return punct
+end
+
+#  Make a file the current one.  Fails if it cannot be opened.
+procedure preproc_open(fname)
+    local f, text, lines
+
+    if fname == (!preproc_files).name then {
+        preproc_error("circular include", fname)
+        return
+    }
+    f := open(fname, "ru") | fail
+    text := ""
+    while text ||:= reads(f, 65536)
+    close(f)
+    lines := []
+    text ? {
+        while put(lines, tab(upto('\n'))) do
+            move(1)
+        if not pos(0) then
+            put(lines, tab(0))
+    }
+    preproc_cur := preproc_file(fname, 0, lines, preproc_ifdepth)
+    push(preproc_files, preproc_cur)
+    preproc_pushline()
+    return
+end
+
+#  Replace what the current line turns into by a #line comment.
+procedure preproc_pushline()
+    preproc_out := ["#line " || preproc_cur.lno || " \"" ||
+                    preproc_cur.name || "\""]
+    return
+end
+
+#  Report an error; val is the offending value, if any.
+procedure preproc_error(msg, val)
+    writes(&errout, "File ", preproc_cur.name, "; Line ", preproc_cur.lno,
+           " # ")
+    if *\val > 0 then
+        writes(&errout, "\"", val, "\": ")
+    write(&errout, msg)
+    preproc_err_count +:= 1
+    return
+end
+
+#  Skip white space, and a comment if one follows.
+procedure preproc_wskip()
+    tab(many(' \t\n\v\f\r'))
+    if match("#") then
+        tab(0)
+    return
+end
+
+#  Scan an identifier; it may be empty.
+procedure preproc_ident()
+    static idchars
+    initial idchars := &letters ++ &digits ++ '_'
+    return tab(many(idchars)) | ""
+end
+
+#  Scan a file name, quoted or not; it may come out empty.
+procedure preproc_fname()
+    local name, c
+
+    if not match("\"") then
+        return preproc_ident()
+    name := ""
+    move(1)
+    while c := move(1) do {
+        if c == "\"" then
+            return name
+        if c == "\\" then
+            c := move(1) | break
+        name ||:= c
+    }
+    return ""				# no closing quote
+end
+
+#  Handle a directive.  s is the line after the $ (or after the # of a
+#  #line comment, when sharp is given).
+procedure preproc_directive(s, sharp)
+    local cmd, msg
+
+    preproc_out := [""]
+    s ? {
+        preproc_wskip()
+        cmd := preproc_ident()
+        preproc_wskip()
+        msg := case cmd of {
+            "define":   preproc_define()
+            "undef":    preproc_undef()
+            "ifdef":    preproc_ifxdef(1)
+            "ifndef":   preproc_ifxdef(&null)
+            "else":     preproc_else()
+            "endif":    preproc_endif()
+            "include":  preproc_include()
+            "line":     preproc_setline()
+            "error":    preproc_error("explicit $error", tab(0)) & &null
+            default: {
+                preproc_error("invalid preprocessing directive", cmd)
+                &null
+            }
+        }
+        #  an error in the #line form is not reported
+        if \msg & not (cmd == "line" & \sharp) then
+            preproc_error(msg)
+    }
+    return
+end
+
+#  Each of these handles one directive, scanning its operands, and
+#  returns a message if there is an error to report, or else null.
+
+procedure preproc_define()
+    local name, val, q, c
+
+    any(&letters ++ '_') | return "$define: missing name"
+    name := preproc_ident()
+    if match("(") then
+        return "$define: \"(\" after name requires preceding space"
+    preproc_wskip()
+    q := &pos
+    while c := move(1) do {
+        if c == "#" then {
+            move(-1)
+            break
+        }
+        if any('"\'', c) then
+            preproc_matchq(c) | return "$define: unterminated literal"
+    }
+    val := trim(&subject[q:&pos], ' \t\n\v\f\r')
+    preproc_install(name, val)
+    return
+end
+
+#  Move past a quoted literal whose opening quote has been scanned.
+procedure preproc_matchq(q)
+    local c
+
+    while c := move(1) do {
+        if c == q then
+            return
+        if c == "\\" then
+            move(1) | fail
+    }
+    fail
+end
+
+procedure preproc_install(name, val)
+    if /preproc_defs[name] then
+        preproc_defs[name] := val
+    else if preproc_defs[name] ~== val then
+        preproc_error("value redefined", name)
+    return
+end
+
+procedure preproc_undef()
+    local name
+
+    any(&letters ++ '_') | return "$undef: missing name"
+    name := preproc_ident()
+    preproc_wskip()
+    pos(0) | return "$undef: too many arguments"
+    delete(preproc_defs, name)
+    return
+end
+
+procedure preproc_include()
+    local fname, path
+
+    fname := preproc_fname()
+    if *fname = 0 then
+        return "$include: invalid file name"
+    preproc_wskip()
+    pos(0) | return "$include: too many arguments"
+    path := preproc_find(fname) | {
+        preproc_error("cannot open", fname)
+        return
+    }
+    preproc_open(path) | preproc_error("cannot open", fname)
+    return
+end
+
+#  Find a file to include: in the current directory, then on the path.
+procedure preproc_find(fname)
+    local f, name
+
+    every name := fname | (!preproc_path || "/" || fname) do
+        if f := open(name) then {
+            close(f)
+            return name
+        }
+    fail
+end
+
+procedure preproc_compute_path(fname)
+    local path, dir
+
+    path := []
+    #  the directory of the source file comes first, as in icont
+    fname ? {
+        if dir := tab(preproc_lastslash()) then
+            put(path, if *dir = 0 then "/" else dir)
+    }
+    (getenv("LPATH") | "") ? {
+        while tab(many(' :')) | not pos(0) do
+            put(path, "" ~== tab(upto(' :') | 0))
+    }
+    return path
+end
+
+procedure preproc_lastslash()
+    local i
+    every i := upto('/')
+    return \i
+end
+
+procedure preproc_setline()
+    local n, fname
+
+    n := integer(tab(many(&digits))) | return "$line: no line number"
+    preproc_wskip()
+    if any(&letters ++ '_"') then {
+        fname := preproc_fname()
+        if *fname = 0 then
+            return "$line: invalid file name"
+    }
+    preproc_wskip()
+    pos(0) | return "$line: too many arguments"
+    preproc_cur.lno := n
+    preproc_cur.name := \fname
+    preproc_pushline()
+    return
+end
+
+procedure preproc_ifxdef(f)
+    local name
+
+    preproc_ifdepth +:= 1
+    any(&letters ++ '_') | return "$ifdef/$ifndef: missing name"
+    name := preproc_ident()
+    preproc_wskip()
+    pos(0) | return "$ifdef/$ifndef: too many arguments"
+    if (/preproc_defs[name] & \f) | (\preproc_defs[name] & /f) then
+        preproc_skipcode(1, 1)
+    return
+end
+
+procedure preproc_else()
+    if preproc_ifdepth <= preproc_cur.ifdepth then
+        return "unexpected $else"
+    if not pos(0) then
+        preproc_error("extraneous arguments on $else/$endif", tab(0))
+    preproc_skipcode(&null, 1)
+    return
+end
+
+procedure preproc_endif()
+    if preproc_ifdepth <= preproc_cur.ifdepth then
+        return "unexpected $endif"
+    if not pos(0) then
+        preproc_error("extraneous arguments on $else/$endif", tab(0))
+    preproc_ifdepth -:= 1
+    return
+end
+
+#  Skip lines to the matching $endif, or to a $else if doelse is given.
+#  With report, a #line comment then replaces the directive's line.
+procedure preproc_skipcode(doelse, report)
+    local line, cmd
+
+    while line := get(preproc_cur.lines) do {
+        preproc_cur.lno +:= 1
+        line ? {
+            if match("#line ") then {
+                preproc_directive(line[2:0], 1)
+                next
+            }
+            tab(many(' \t\n\v\f\r'))
+            (="$" & (any(~preproc_punct()) | match(" ") | pos(0))) | next
+            preproc_wskip()
+            cmd := preproc_ident()
+            preproc_wskip()
+            if match("if", cmd) then {
+                preproc_ifdepth +:= 1
+                preproc_skipcode(&null, &null)
+            }
+            else if cmd == "line" then
+                preproc_setline()
+            else if cmd == "endif" | (\doelse & cmd == "else") then {
+                if not pos(0) then
+                    preproc_error("extraneous arguments on $else/$endif",
+                                  tab(0))
+                if cmd == "endif" then
+                    preproc_ifdepth -:= 1
+                if \report then
+                    preproc_pushline()
+                return
+            }
+        }
+    }
+    return
+end
+
+#  Return s with the defined names in it replaced by their values.  Names
+#  in comments and in quoted literals are left alone; but, as in icont,
+#  the second line of a literal that is continued is not known to be one.
+#  top is given for a source line, in which a comment may appear.
+#
+#  Also as in icont, where a slip with signed characters does it: the
+#  character with code 255 ends the whole input, if it comes first in
+#  the text or straight after a name.  preproc_eof is set then, and what
+#  came before the character is returned.
+procedure preproc_expand(s, top)
+    local out, id, c, q, fresh
+    static idstart, idchars, special
+    initial {
+        idstart := &letters ++ '_'
+        idchars := idstart ++ &digits
+        special := idstart ++ &digits ++ '#"\''
+    }
+
+    if *preproc_defs = 0 & not upto('\xFF', s) then
+        return s
+    out := ""
+    fresh := 1
+    s ? {
+        while not pos(0) do {
+            if \preproc_eof then
+                break
+            if \fresh & match("\xFF") then {
+                preproc_eof := 1
+                break
+            }
+            fresh := &null
+            out ||:= tab(upto(special) | 0)
+            c := move(1) | break
+            if any(idstart, c) then {
+                id := c || (tab(many(idchars)) | "")
+                if /preproc_defs[id] | member(preproc_inuse, id) then
+                    out ||:= id
+                else {
+                    insert(preproc_inuse, id)
+                    out ||:= preproc_expand(preproc_defs[id])
+                    delete(preproc_inuse, id)
+                }
+                fresh := 1
+            }
+            else if any(&digits, c) then {
+                #  a numeric literal: its letters are not names
+                q := &pos - 1
+                tab(many(&digits))
+                if tab(any('rR')) then
+                    tab(many(&letters ++ &digits))
+                else {
+                    if ="." then
+                        tab(many(&digits))
+                    if tab(any('eE')) then {
+                        tab(any('+-'))
+                        tab(many(&digits))
+                    }
+                }
+                out ||:= &subject[q:&pos]
+            }
+            else if c == "#" then
+                out ||:= c || tab(0)
+            else {
+                q := &pos - 1
+                preproc_matchq(c)
+                out ||:= &subject[q:&pos]
+            }
+        }
+    }
+    return out
+end
