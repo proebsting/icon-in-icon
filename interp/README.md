@@ -1,12 +1,13 @@
-# An Icon interpreter written in Icon
+# An interpreter for a subset of Icon, written in Icon
 
-> **Status:** this interpreter is a proof of concept.  It shows that the
+> **Status:** this interpreter is a proof of concept, for a subset of
+> Icon: most of the language, but not all of it.  It shows that the
 > decorated syntax tree is enough to run Icon directly, and it works on
 > the programs it is tested with, but it is not being developed further;
 > see [What it does not do](#what-it-does-not-do) below.
 
-This directory holds an interpreter for Icon that is itself an Icon
-program.  It walks the syntax tree that the translator's front end
+This directory holds an interpreter for a subset of Icon that is itself an
+Icon program.  It walks the syntax tree that the translator's front end
 (`../tran`: lexer, parser, `ast_sem`) builds and decorates.  It is built
 with `icont` and run by Icon.
 
@@ -27,7 +28,7 @@ that: compiling a string to a tree, environments and their variables,
 defining procedures in the text, and letting the text use chosen globals
 of the program.  The header of `ieval.icn` lists the procedures.
 
-And it runs whole programs, which checks the front end's decorated tree
+And it runs whole programs that keep to the subset, which checks the front end's decorated tree
 by a second route: `irgen` generates code from the tree by way of the
 intermediate representation, and this interprets the tree directly.
 
@@ -86,6 +87,9 @@ COEXPSIZE=200000 MSTKSIZE=1000000 ./myprog
   interpreter lacks, against that suite's expected output
 
 ## What it does not do
+
+These are the parts of Icon outside the subset, and the other ways in
+which it differs from `icont`:
 
 - **Linking.**  `link` declarations are ignored, so a program must be a
   single source file.

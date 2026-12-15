@@ -2,7 +2,7 @@
 
 The front end of a compiler for the
 [Icon programming language](https://www2.cs.arizona.edu/icon/), written
-in Icon, and an interpreter for Icon, also written in Icon.
+in Icon, and an interpreter for a subset of Icon, also written in Icon.
 
 It does what a compiler does before it generates code for some machine:
 it preprocesses, scans and parses a program, analyzes it, and writes it
@@ -39,8 +39,10 @@ preproc : yylex : parse : ast_sem : u_gen_File                    ucode
 preproc : yylex : parse : ast_sem : ast2ir : optim -O : ir_json   IR
 ```
 
-And `interp/iconi prog.icn arg ...` interprets a program, with
-some [limits](interp/README.md#what-it-does-not-do).
+And `interp/iconi prog.icn arg ...` interprets a program.  The front end
+takes the whole language, but **the interpreter runs only a subset of
+it**: most of Icon, but not linking, refresh of co-expressions or
+graphics, among [other things](interp/README.md#what-it-does-not-do).
 
 ## Contents
 
@@ -48,7 +50,7 @@ some [limits](interp/README.md#what-it-does-not-do).
 |-----------|---------------|
 | [tran](tran/README.md) | the front end: a table of its files and phases |
 | `bin` | `iconf`, and `itran` when it is built |
-| [interp](interp/README.md) | the interpreter, which a program can also link to evaluate Icon text as it runs |
+| [interp](interp/README.md) | the interpreter for a subset of Icon, which a program can also link to evaluate Icon text as it runs |
 | [test](test/README.md) | tests of the translator; those of the interpreter are in `interp/test` |
 | [tools](tools/README.md) | checks of the translator against the Icon program library |
 | `doc` | [ast.md](doc/ast.md), the syntax tree; [ir.md](doc/ir.md), the IR; [icont.md](doc/icont.md), agreement with `icont`; [eval.md](doc/eval.md), evaluating Icon text at run time |

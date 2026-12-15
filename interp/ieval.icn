@@ -1,9 +1,10 @@
-#  ieval.icn -- an interpreter for Icon, written in Icon, for programs
-#  that want to evaluate Icon source text while they run
+#  ieval.icn -- an interpreter for a subset of Icon, written in Icon,
+#  for programs that want to evaluate Icon source text while they run
 #
 #  The interpreter walks the syntax tree that the front end (tran/:
 #  lexer, parser, ast_sem) builds and decorates.  doc/eval.md
-#  describes its use; iconi.icn runs a whole program with it.
+#  describes its use; iconi.icn runs a whole program with it.  What the
+#  subset leaves out is under WHAT IS NOT DONE, below.
 #
 #  THE PROCEDURES FOR A PROGRAM TO CALL
 #

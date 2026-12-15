@@ -2,7 +2,7 @@
 #
 #  usage:  iconi file.icn [argument...]
 #
-#  The program is one source file; "link" declarations are ignored.
+#  It runs a subset of Icon.  The program is one source file; "link" declarations are ignored.
 #  ieval.icn says what else the interpreter does not do.
 
 link ieval
