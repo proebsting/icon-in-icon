@@ -283,12 +283,17 @@ it is far slower than `icont`.
   `proc` and `args` do not treat such values
   properly, and `r.f` in the text does not work on a record
   of the program.
-- Co-expressions are supported, but not the refresh operation
-  (`^c`).
-- `link` declarations are ignored, string invocation finds
+- Co-expressions are supported, but not the refresh operation: `^c`
+  is run-time error 121, "function not supported", and so are
+  `"^"(c)` and `proc("^", 1)(c)`. As with other run-time errors,
+  `&error` can turn it into failure.
+- `link` declarations are ignored, so a program for `iconi` must be a
+  single source file. (A program that links `ieval` can call
+  `icon_load` for each file.) String invocation finds
   only built-in functions, and `&trace` traces the
   interpreter itself.
-- The graphics keywords are not supported.
+- The graphics keywords are not supported: using one stops the program
+  with a message.
 
 The header of `interp/ieval.icn` describes how the
 interpreter works.

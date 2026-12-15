@@ -1,0 +1,36 @@
+#  refresh.icn -- refresh of a co-expression is a run-time error
+#
+#  The interpreter does not support it, so refresh.std is not what Icon
+#  writes.  The errors are converted to failure here, as the
+#  message of one that is not names a line of ieval.icn.
+
+procedure main()
+   local c, f
+   c := create 1 to 3
+   f := proc("^", 1)
+   @c
+   &error := -1
+   (write("refreshed ", image(^c)), 1) | report("^c")
+   (write("refreshed ", image("^"(c))), 1) | report("\"^\"(c)")
+   (write("refreshed ", image(f(c))), 1) | report("proc(\"^\", 1)(c)")
+   (write("refreshed ", image("^" ! [c])), 1) | report("\"^\" ! [c]")
+   ^&main | report("^&main")
+   ^3 | report("^3")
+   try(c)
+   # these are not refreshes
+   write(2 ^ 3, " ", "^"(2, 3), " ", proc("^", 2)(2, 3))
+   write(@c)
+end
+
+#  a signal leaves the operand, so the general evaluator does this one
+procedure try(c)
+   ^(if *c = 1 then c else return c)
+   report("general evaluator")
+   fail
+end
+
+procedure report(s)
+   write(s, ": ", &errornumber, " ", &errortext)
+   errorclear()
+   fail
+end

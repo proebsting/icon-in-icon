@@ -1,0 +1,9 @@
+^c: 121 function not supported
+"^"(c): 121 function not supported
+proc("^", 1)(c): 121 function not supported
+"^" ! [c]: 121 function not supported
+^&main: 215 attempt to refresh &main
+^3: 118 co-expression expected
+general evaluator: 121 function not supported
+8 8 8
+2

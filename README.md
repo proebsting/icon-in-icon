@@ -39,7 +39,8 @@ preproc : yylex : parse : ast_sem : u_gen_File                    ucode
 preproc : yylex : parse : ast_sem : ast2ir : optim -O : ir_json   IR
 ```
 
-And `interp/iconi prog.icn arg ...` interprets a program.
+And `interp/iconi prog.icn arg ...` interprets a program, with
+some [limits](interp/README.md#what-it-does-not-do).
 
 ## Contents
 

@@ -3,7 +3,8 @@
 #  runtest -- test the interpreter (run by "make test" in ..)
 #
 #  1. Programs of this directory are run by iconi and their output is
-#     compared with what icont's translation of them wrote (*.std).
+#     compared with what icont's translation of them wrote (*.std), but
+#     for refresh.icn, which tests an error that only the interpreter has.
 #  2. api.icn, a program that uses ieval.icn as a library, and the sample
 #     programs are run and compared with their expected output.
 #  3. Programs of the main test suite (../../test) that need nothing the
@@ -18,7 +19,7 @@ check() {	# check name: compare name.out with name.std
     if cmp -s $1.std $1.out; then rm -f $1.out; else FAILED="$FAILED $1"; fi
 }
 
-for t in control tables coexp initial; do
+for t in control tables coexp initial refresh; do
     echo $t:
     ../iconi $t.icn >$t.out 2>&1
     check $t

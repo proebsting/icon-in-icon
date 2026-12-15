@@ -79,14 +79,25 @@ COEXPSIZE=200000 MSTKSIZE=1000000 ./myprog
   dereferencing), `tables.icn` (`?t` and `!t`), `coexp.icn`,
   `initial.icn`.  Their expected output is what the same programs write
   when translated by `icont`.
+- `refresh.icn`: that `^c` is a run-time error.  Its expected output is
+  written by hand, as Icon itself does the refresh
 - `api.icn`, which uses the library procedures, and the four samples
 - 60 programs of the main test suite (`../test`) that need nothing the
   interpreter lacks, against that suite's expected output
 
 ## What it does not do
 
-See the end of the header of `ieval.icn`.  In short: it is tens of times
-slower than `icont`; a run-time error is reported as the interpreter's;
-records and procedures of the interpreted text are not the host's, so
-`type`, `image`, `copy` and `sort` do not treat them properly; there is
-no refresh of co-expressions, no linking, and no graphics keywords.
+- **Linking.**  `link` declarations are ignored, so a program must be a
+  single source file.
+- **Refresh.**  `^c` is run-time error 121, "function not supported".
+- **Graphics keywords.**  Using one stops the program with a message.
+- **Records and procedures of the program** are not the host's, so
+  `type`, `image`, `copy`, `sort`, `proc` and `args` do not treat them
+  properly.
+- **String invocation** finds only built-in functions and operators.
+- **Places of errors.**  A run-time error is reported at a place in
+  `ieval.icn`, not in the program, and `&trace` traces the interpreter.
+- **Speed.**  It is tens of times slower than `icont`.
+
+These are accepted limits, not work in hand.  The header of `ieval.icn`
+and the [manual page](../doc/eval.md#limitations) say more.

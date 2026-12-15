@@ -85,12 +85,17 @@
 #
 #  WHAT IS NOT DONE
 #
-#  Refresh of a co-expression (^c) and graphics keywords stop the program.
+#  It is tens of times slower than the same program translated by icont.
+#  Refresh of a co-expression (^c) is run-time error 121, "function not
+#  supported", also by string invocation ("^"(c)) and proc("^", 1).
+#  Graphics keywords stop the program with a message.
 #  A run-time error is reported as an error in this file, not at the place
 #  in the text that was being evaluated.  Records and procedures of the
 #  evaluated text are not records and procedures of the host, so type,
 #  image, copy, sort, proc and args do not treat them properly, and r.f
-#  does not work on a record of the calling program.  "link" is ignored.
+#  does not work on a record of the calling program.  "link" is
+#  ignored, so a program must be all in one file, or be put together with
+#  icon_load.
 #  String invocation finds only built-in functions.  &trace traces the
 #  interpreter itself.
 
@@ -409,6 +414,8 @@ end
 
 procedure ev_invoke(f, args, caller)
    local env, d, i, id, v, x
+   static refresh
+   initial refresh := proc("^", 1)
 
    case type(f) of {
    "ev_Proc": &null
@@ -418,7 +425,10 @@ procedure ev_invoke(f, args, caller)
       return ev_Rec(f, v)
       }
    default: {
-      suspend f ! args			# a function of the host
+      if f === refresh | (f === "^" & *args = 1) then
+         suspend ev_refresh((args[1] | &null) \ 1)
+      else
+         suspend f ! args		# a function of the host
       fail
       }
    }
@@ -483,7 +493,18 @@ end
 #  and image are the host's.  It has its own copies of the locals, as in
 #  Icon.  Nothing can escape from a create, so the general evaluator is
 #  not needed inside it.  Refresh (^c) is not supported: the host would
-#  run the expression again, but with the copies as they then are.
+#  run the expression again, but with the copies as they then are.  So it
+#  is a run-time error, however it is written (see ev_refresh).
+
+#  ^c: always a run-time error, and so a failure if &error is not zero.
+#  It is the error that Icon gives if c is not a co-expression or is
+#  &main, and otherwise 121, "function not supported".
+procedure ev_refresh(c)
+   if type(c) ~== "co-expression" then runerr(118, c)
+   else if c === &main then runerr(215, c)
+   else runerr(121, c)
+   fail					# the error was converted
+end
 
 procedure ev_cocreate(e, env)
    local t, k
@@ -648,7 +669,7 @@ procedure ev_evalx(p, env, force)
    "a_Unop":
       case p.op of {
       "@": suspend @ev_deref(ev_evalx(p.operand, env))
-      "^": stop("ieval: ^ (refresh of a co-expression) is not supported")
+      "^": suspend ev_refresh(ev_deref(ev_evalx(p.operand, env)))
       "*": suspend * ev_deref(ev_evalx(p.operand, env))
       "+": suspend + ev_deref(ev_evalx(p.operand, env))
       "-": suspend - ev_deref(ev_evalx(p.operand, env))
@@ -871,7 +892,7 @@ procedure ev_evalg(p, env, force)
          else case p.op of {
             ".":  suspend ev_deref(a)
             "@":  suspend @ev_deref(a)
-            "^":  stop("ieval: ^ (refresh of a co-expression) is not supported")
+            "^":  suspend ev_refresh(ev_deref(a))
             "/":  if /ev_deref(a) then suspend a
             "\\": if \ev_deref(a) then suspend a
             "=":  suspend =ev_deref(a)
