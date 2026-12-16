@@ -43,6 +43,7 @@ procedure p(x, y)
    x := ("a" ? &features)
    x := (&features ? x := 2) + 1
    x := &features \ 2
+   x := 3 \ &features
    x := |&features
    x := (&features | 1)
    x := if y then &features

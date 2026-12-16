@@ -28,6 +28,7 @@ u r r    x := (&features ? g())
 b - -    x := ("a" ? &features)
 b - r    x := (&features ? x := 2) + 1
 b - -    x := &features \ 2
+u r r    x := 3 \ &features
 b - -    x := |&features
 b - -    x := (&features | 1)
 b - -    x := if y then &features

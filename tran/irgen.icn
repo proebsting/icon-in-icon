@@ -106,7 +106,7 @@ end
 
 # record a_Limitation( expr limit )
 procedure ir_a_Limitation(p, st, inuse, target, bounded, rval)
-    local c, t, one, done
+    local c, t, one, done, start
 
     ir_init(p)
     c := ir_tmp(st, inuse)
@@ -132,11 +132,18 @@ procedure ir_a_Limitation(p, st, inuse, target, bounded, rval)
     suspend ir_chunk(p.expr.ir.failure, [ ir_Goto(ir_coord(p.coord), p.limit.ir.resume) ])
     suspend ir_chunk(p.limit.ir.failure, [ ir_Goto(ir_coord(p.coord), p.ir.failure) ])
     suspend ir_chunk(p.expr.ir.success, [ ir_Goto(ir_coord(p.coord), p.ir.success) ])
-    suspend ir_chunk(p.limit.ir.success, [
+    #  "#" checks that the limit is an integer and is not negative.  If it
+    #  is 0 the expression is not evaluated, and the limit is resumed.
+    start := [
         ir_opfn(ir_coord(p.coord), t, ir_operator("#", 1, "rval"), [ t ], p.limit.ir.resume),
-        ir_IntLit(ir_coord(p.coord), c, 1),
-        ir_Goto(ir_coord(p.coord), p.expr.ir.start)
-        ])
+        ir_IntLit(ir_coord(p.coord), c, 1)
+        ]
+    if not (type(p.limit) == "a_Intlit" & integer(p.limit.int) > 0) then {
+        put(start, ir_opfn(ir_coord(p.coord), &null, ir_operator(">=", 2, "rval"),
+                           [ t, c ], p.limit.ir.resume))
+    }
+    put(start, ir_Goto(ir_coord(p.coord), p.expr.ir.start))
+    suspend ir_chunk(p.limit.ir.success, start)
 end
 
 # record a_Not( expr )
