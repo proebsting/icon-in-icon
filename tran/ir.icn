@@ -123,12 +123,14 @@ record ir_RealLit(coord, lhs, val)	# val is the literal's text
 record ir_StrLit(coord, lhs, len, val)
 record ir_CsetLit(coord, lhs, len, val)
 
-#  An operator is identified by its name and arity.  They are those of the
-#  language, and "#"/1, which produces its operand, the limit of a
-#  limitation, if that is an integer and is not negative; otherwise it is
-#  a run-time error.  (A limit of 0 is tested for by what follows it.)  rval is "rval" if
+#  An operator is identified by its name and arity.  rval is "rval" if
 #  only the value of the operation's result is needed, and null if the
 #  result may be used as a variable.
+#
+#  Two operators are not of the language.  ":?"/2 begins scanning.  "#"/1
+#  is for the limit of a limitation: its result is its operand, and it is
+#  a run-time error if that is not an integer or is negative.  (It does not
+#  fail for 0; the instructions that follow it test for that.)
 #
 #  Dereferencing.  A temporary may hold a variable.  An instruction that
 #  needs the value dereferences the temporary when it is executed.
