@@ -1892,7 +1892,8 @@
        "source_text":"0"
       },
       "coord":{"type":"Coordinate","file":"astjson.icn","line":50,"column":10}
-     }
+     },
+     null
     ],
     "coord":{"type":"Coordinate","file":"astjson.icn","line":51,"column":1}
    },
@@ -1944,7 +1945,8 @@
       "node_id":316,
       "expr":null,
       "coord":{"type":"Coordinate","file":"astjson.icn","line":54,"column":4}
-     }
+     },
+     null
     ],
     "coord":{"type":"Coordinate","file":"astjson.icn","line":55,"column":1}
    },

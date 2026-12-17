@@ -4834,7 +4834,8 @@
        "reachable":"no",
        "escapes":[]
       }
-     }
+     },
+     null
     ],
     "coord":{"type":"Coordinate","file":"astjson.icn","line":51,"column":1}
    },
@@ -4940,7 +4941,8 @@
         "return"
        ]
       }
-     }
+     },
+     null
     ],
     "coord":{"type":"Coordinate","file":"astjson.icn","line":55,"column":1}
    },

@@ -760,20 +760,21 @@ end
 
 # record a_ProcBody( nexprList )
 procedure u_gen_a_ProcBody(s, p)
-    local lab, i
+    local lab, i, index
 
-    every i := !p.nexprList do {
-        lab := @u_nextlab
-        put(s, u_mark(lab))
-        if \i then {
-            u_gen(s, i)
-        } else {
+    every index := 1 to *p.nexprList do {
+        i := p.nexprList[index]
+        if /i & index = *p.nexprList  then {
             put(s, u_pnull())
+        } else {
+            lab := @u_nextlab
+            put(s, u_mark(lab))
+            u_gen(s, i)
+            put(s, u_unmark())
+            put(s, u_lab(lab))
         }
-        put(s, u_unmark())
-        put(s, u_lab(lab))
     }
-    if *p.nexprList > 0 then {
+    if *p.nexprList > 0 & \p.nexprList[-1] then {
         put(s, u_pnull())
     }
     u_coord(s, p)
