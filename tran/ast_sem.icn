@@ -585,7 +585,7 @@ procedure sem_expr(p, rv, nd)
     case type(p) of {
     "null": {
         }
-    "a_NoOp" | "a_Key" |
+    "a_Empty" | "a_NoOp" | "a_Key" |
     "a_Intlit" | "a_Reallit" | "a_Stringlit" | "a_Csetlit": {
         p.semantics := sem_Expr(use, &null, nd)
         }
@@ -849,7 +849,7 @@ procedure sem_results(p)
 
     case type(p) of {
     "null": {
-        return 0                # an omitted expression is &null
+        return 0                # an absent clause: the caller decides
         }
     "list": {
         r := 0
@@ -869,7 +869,7 @@ procedure sem_results(p)
         sem_results(p.nexprList)
         return 0
         }
-    "a_NoOp" | "a_Ident" |
+    "a_Empty" | "a_NoOp" | "a_Ident" |
     "a_Intlit" | "a_Reallit" | "a_Stringlit" | "a_Csetlit": {
         r := 0
         }
@@ -1050,7 +1050,8 @@ procedure sem_bounded(p, bd, errs)
     }
 
     case type(p) of {
-    "null" | "a_NoOp" | "a_Key" | "a_Ident" | "a_Intlit" | "a_Reallit" |
+    "null" | "a_Empty" | "a_NoOp" | "a_Key" | "a_Ident" | "a_Intlit" |
+    "a_Reallit" |
     "a_Stringlit" | "a_Csetlit" | "a_Fail" | "a_Next": {
         }
     "a_ProcCode": {
@@ -1175,7 +1176,8 @@ procedure sem_sure(x, errs)
         return
     }
     if x.semantics.results == "one" &
-       (/errs | type(x) == ("a_NoOp" | "a_Key" | "a_Ident" | "a_Intlit" |
+       (/errs | type(x) == ("a_Empty" | "a_NoOp" | "a_Key" | "a_Ident" |
+                            "a_Intlit" |
                             "a_Reallit" | "a_Stringlit" | "a_Csetlit" |
                             "a_Create")) then {
         return
@@ -1321,7 +1323,7 @@ procedure sem_reach(p, dead)
     p.semantics.reachable := if /dead then "yes" else "no"
     nc := &null
     case type(p) of {
-    "a_NoOp" | "a_Ident" | "a_Key" |
+    "a_Empty" | "a_NoOp" | "a_Ident" | "a_Key" |
     "a_Intlit" | "a_Reallit" | "a_Stringlit" | "a_Csetlit": {
         }
     "a_Field" | "a_Not" | "a_RepAlt": {

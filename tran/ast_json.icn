@@ -13,7 +13,7 @@
 #  The phase passes every declaration through unchanged, so it can end a
 #  pipeline or sit in the middle of one.  It writes one JSON document:
 #
-#	{"format":"icon-ast","version":1,"revision":0,
+#	{"format":"icon-ast","version":2,"revision":0,
 #	 "source_file":"prog.icn","declarations":[...]}
 #
 #  "source_file" is the file given to preproc; "declarations" holds the

@@ -44,10 +44,11 @@ end
 #
 #  parse_empty(p) succeeds if p is what icont takes for an omitted
 #  expression: one that is omitted, or is () or {}, or one of those in
-#  parentheses or braces.
+#  parentheses or braces.  (The ucode generator also asks it about clauses,
+#  which are null if absent.)
 procedure parse_empty(p)
     return case type(p) of {
-        "null":       &null
+        "a_Empty" | "null": &null
         "a_Mutual":   *p.exprList = 0 |
                       (*p.exprList = 1 & /parse_note[p] &
                        parse_empty(p.exprList[1]))
@@ -446,7 +447,7 @@ procedure parse_expr11suffix(lhs)
         parse_eat_token()
         left := parse_nexpr()
         if member(expr11suffix_set2, parse_tok_rec) then {
-            if /left then
+            if type(left) == "a_Empty" then
                 parse_error("\"" || parse_tok_rec.str ||
                             "\": invalid subscript")
 	    coord := parse_tok_rec.coord
@@ -633,7 +634,7 @@ procedure parse_exprlist()
     local l, e
     #  nexpr {  COMMA  nexpr } 
     e := parse_nexpr()
-    if \e | (parse_tok_rec === lex_COMMA) then {
+    if type(e) ~== "a_Empty" | (parse_tok_rec === lex_COMMA) then {
         l := [ e ]
     } else {
         l := []
@@ -825,7 +826,7 @@ procedure parse_locals()
 end
 
 procedure parse_nexpr()
-# [  expr ] 
+# [  expr ]: an expression, or an a_Empty if it is left out
     static nexpr_set
 
     initial {
@@ -843,7 +844,7 @@ procedure parse_nexpr()
     if member(nexpr_set, parse_tok_rec) then {
         return parse_expr()
     }
-    return &null
+    return a_Empty(parse_tok_rec.coord)
 end
 
 procedure parse_pdcolist()
@@ -978,7 +979,7 @@ procedure parse_do_return()
         doparse_expr := &null
         #  with no expression, a "do" belongs to an enclosing loop:
         #  "every suspend do e" is "every (suspend) do e"
-        if \e & parse_tok_rec === lex_DO then {
+        if type(e) ~== "a_Empty" & parse_tok_rec === lex_DO then {
             parse_eat_token()
             doparse_expr := parse_expr()
         }

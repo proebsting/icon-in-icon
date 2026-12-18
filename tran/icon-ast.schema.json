@@ -1,15 +1,15 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "icon-ast-1.0.schema.json",
- "title": "Icon abstract syntax tree, format \"icon-ast\" version 1 revision 0",
- "description": "One document describes one Icon source file as the translator parsed it, after preprocessing: declarations from $include'd files are present, and where a $define'd name was used the tree shows its expansion. It is written by the ast_json phase of itran (iconf -a, or iconf -A for a decorated tree) and read back by the json_ast phase. NODES. Every object has a \"type\". A syntax tree node's type is the name of its record in tran/ast.icn without the a_ prefix, and its other members are that record's fields under their own names, plus node_id. SEMANTICS. In a decorated tree (one that has been through the ast_sem phase) expression nodes and procedure declarations also have a \"semantics\" member; its types end in Semantics and are the sem_ records of tran/ast_sem.icn. In an undecorated tree no node has the member. Semantic information refers to other nodes with NodeReference objects. STRINGS. An Icon string is a sequence of 8-bit characters. Each character is written as the Unicode code point of the same number, so a literal that holds UTF-8 text in the source appears here as its individual bytes. VERSIONS. \"version\" is raised when a change could make an existing reader misread a document: a member or type is removed or renamed, its meaning or encoding changes, or a new type of node can appear. \"revision\" is raised when members are added that an existing reader can safely ignore, and returns to 0 with each new version. A reader should refuse a document whose version is not one it knows, and should accept a document of a known version with a later revision, ignoring members it does not know. This schema describes exactly one version and revision and allows no other members.",
+ "$id": "icon-ast-2.0.schema.json",
+ "title": "Icon abstract syntax tree, format \"icon-ast\" version 2 revision 0",
+ "description": "One document describes one Icon source file as the translator parsed it, after preprocessing: declarations from $include'd files are present, and where a $define'd name was used the tree shows its expansion. It is written by the ast_json phase of itran (iconf -a, or iconf -A for a decorated tree) and read back by the json_ast phase. NODES. Every object has a \"type\". A syntax tree node's type is the name of its record in tran/ast.icn without the a_ prefix, and its other members are that record's fields under their own names, plus node_id. SEMANTICS. In a decorated tree (one that has been through the ast_sem phase) expression nodes and procedure declarations also have a \"semantics\" member; its types end in Semantics and are the sem_ records of tran/ast_sem.icn. In an undecorated tree no node has the member. Semantic information refers to other nodes with NodeReference objects. STRINGS. An Icon string is a sequence of 8-bit characters. Each character is written as the Unicode code point of the same number, so a literal that holds UTF-8 text in the source appears here as its individual bytes. EMPTY EXPRESSIONS. An expression that is left out where the grammar allows it, as in f(x,), [,], x[], return, break, or between the semicolons of ;;, is an Empty node; a member that is null is a clause that is absent, such as a missing else or do. (Version 1 used null for both.) VERSIONS. \"version\" is raised when a change could make an existing reader misread a document: a member or type is removed or renamed, its meaning or encoding changes, or a new type of node can appear. \"revision\" is raised when members are added that an existing reader can safely ignore, and returns to 0 with each new version. A reader should refuse a document whose version is not one it knows, and should accept a document of a known version with a later revision, ignoring members it does not know. This schema describes exactly one version and revision and allows no other members.",
  "type": "object",
  "properties": {
   "format": {
    "const": "icon-ast"
   },
   "version": {
-   "const": 1,
+   "const": 2,
    "description": "raised when a change could make an existing reader misread a document"
   },
   "revision": {
@@ -89,6 +89,7 @@
    "properties": {
     "type": {
      "enum": [
+      "Empty",
       "NoOp",
       "Field",
       "Scan",
@@ -129,6 +130,18 @@
     "type"
    ],
    "allOf": [
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "Empty"
+       }
+      }
+     },
+     "then": {
+      "$ref": "#/$defs/Empty"
+     }
+    },
     {
      "if": {
       "properties": {
@@ -607,8 +620,35 @@
     }
    ]
   },
+  "Empty": {
+   "description": "An expression that was left out where the grammar allows it. It produces the null value. Its coord is where the expression would have begun: the position of the token that follows.",
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "Empty"
+    },
+    "node_id": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "unique within the document"
+    },
+    "coord": {
+     "$ref": "#/$defs/Coordinate"
+    },
+    "semantics": {
+     "$ref": "#/$defs/ExprSemantics",
+     "description": "present only in a decorated tree"
+    }
+   },
+   "required": [
+    "type",
+    "node_id",
+    "coord"
+   ],
+   "additionalProperties": false
+  },
   "NoOp": {
-   "description": "An empty expression. The parser never produces this node.",
+   "description": "A step that does nothing. The parser never produces this node; the IR generator uses it internally.",
    "type": "object",
    "properties": {
     "type": {
@@ -1082,15 +1122,8 @@
      "description": "the left operand"
     },
     "right": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/expression"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "description": "the right operand; null only for an empty subscript, x[]"
+     "$ref": "#/$defs/expression",
+     "description": "the right operand; an Empty for an empty subscript, x[]"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -1732,16 +1765,9 @@
     "nexprList": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/expression"
-       },
-       {
-        "type": "null"
-       }
-      ]
+      "$ref": "#/$defs/expression"
      },
-     "description": "the expressions, in order; null for an empty expression"
+     "description": "the expressions, in order; an Empty for one that is left out"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -1869,15 +1895,8 @@
      "description": "unique within the document"
     },
     "expr": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/expression"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "description": "the result, or null"
+     "$ref": "#/$defs/expression",
+     "description": "the result; an Empty if there is none"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -1935,15 +1954,8 @@
      "description": "unique within the document"
     },
     "expr": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/expression"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "description": "the results to suspend with, or null"
+     "$ref": "#/$defs/expression",
+     "description": "the results to suspend with; an Empty if there are none"
     },
     "body": {
      "anyOf": [
@@ -2165,15 +2177,8 @@
      "description": "unique within the document"
     },
     "expr": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/expression"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "description": "the result of the loop, or null"
+     "$ref": "#/$defs/expression",
+     "description": "the result of the loop; an Empty if there is none"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -2255,16 +2260,9 @@
     "exprList": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/expression"
-       },
-       {
-        "type": "null"
-       }
-      ]
+      "$ref": "#/$defs/expression"
      },
-     "description": "the expressions; null for an omitted one"
+     "description": "the expressions; an Empty for one that is left out"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -2297,16 +2295,9 @@
     "exprList": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/expression"
-       },
-       {
-        "type": "null"
-       }
-      ]
+      "$ref": "#/$defs/expression"
      },
-     "description": "the expressions; null for an empty one"
+     "description": "the expressions; an Empty for one that is left out"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -2339,16 +2330,9 @@
     "exprList": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/expression"
-       },
-       {
-        "type": "null"
-       }
-      ]
+      "$ref": "#/$defs/expression"
      },
-     "description": "the elements; null for an omitted one"
+     "description": "the elements; an Empty for one that is left out"
     },
     "coord": {
      "$ref": "#/$defs/Coordinate"
@@ -2413,16 +2397,9 @@
     "exprList": {
      "type": "array",
      "items": {
-      "anyOf": [
-       {
-        "$ref": "#/$defs/expression"
-       },
-       {
-        "type": "null"
-       }
-      ]
+      "$ref": "#/$defs/expression"
      },
-     "description": "the arguments; null for an omitted one"
+     "description": "the arguments; an Empty for one that is left out"
     },
     "coord": {
      "type": "null",

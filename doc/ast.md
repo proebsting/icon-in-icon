@@ -12,6 +12,32 @@ The phases are `ast_json`, `json_ast` and `ast_sem`.
 `tran/icon-ast.schema.json` is its schema; the member names are the
 field names of the records in `tran/ast.icn`.
 
+## Empty expressions and absent clauses
+
+The grammar lets an expression be left out in many places: `f(x,)`,
+`[,]`, `x[]`, `{e;}`, `return`, `break`, `suspend`, and between the
+semicolons of `;;`.  Each such place has an `Empty` node (`a_Empty` in
+`tran/ast.icn`), which produces the null value.  Its `coord` is where the
+expression would have begun: the token that follows.  Since it is an
+expression, it has semantics like any other.
+
+A member that is `null` is a clause that is absent: a missing `else`,
+`do`, `initial`, `by` or `default`.  The two are not the same.  If
+`if e then x` has no `else` and `e` fails, the `if` fails; an `else`
+whose expression is empty produces the null value.
+
+The procedure body follows the book's grammar, in which semicolons
+separate expressions.  A semicolon before `end`, which the line break
+there usually gives, leaves an `Empty` as the last expression; and `end`
+may follow the last expression directly, as in
+`procedure f(); write(3) end`, which `icont` refuses.
+
+For agreement with `icont`, `()` and `{}` are still taken for omitted
+expressions in four places (see "A DUBIOUS POLICY" in `tran/parse.icn`):
+`[()]` is the empty list and `f(())` passes no argument.
+
+## Semantics
+
 `ast_sem` fills in the "semantics" of every expression.  Its header
 (`tran/ast_sem.icn`) is the reference; this is what is recorded.
 
@@ -48,4 +74,12 @@ call may produce any number of results, and a keyword that is not of
 the Icon language is assumed to be able to do anything.  Which keywords
 are valid is left to the code generator.
 
+## Versions of the JSON form
 
+A reader must refuse a version it does not know (`tran/ast.icn` gives the
+rule for raising the version and the revision).
+
+| Version | Change |
+|---------|--------|
+| 1 | The first. |
+| 2 | An expression that is left out is an `Empty` node, where version 1 had `null`; `null` now means only an absent clause.  The members that change are the elements of `nexprList` and `exprList` (in `ProcBody`, `Compound`, `Mutual`, `ListConstructor`, `Arglist` and `CoexpList`), `Binop.right` (for `x[]`), and the `expr` of `Return`, `Suspend` and `Break`.  A procedure body that ends with a semicolon, as one does when `end` is on a line of its own, now has an `Empty` as its last expression.  Node numbers change accordingly. |

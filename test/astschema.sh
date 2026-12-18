@@ -27,7 +27,7 @@ change() {
 
 (
 ./$T.chk $SCHEMA $T.plain.json $T.decorated.json
-change 's/"version":1,/"version":2,/'		'another version'
+change 's/"version":2,/"version":3,/'		'another version'
 change 's/"revision":0,/"revision":1,/'		'another revision'
 change '1,/"type":"Intlit",/s/"type":"Intlit",/"type":"Intlit","extra":1,/' \
 						'an unknown member'

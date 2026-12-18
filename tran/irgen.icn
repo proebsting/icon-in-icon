@@ -14,6 +14,21 @@ global ir_joins, ir_sites, ir_range, ir_loopcuts
 global ir_byvalue	# set of a_Ident nodes whose ir_Var may fetch the value
 global ir_start
 
+# record a_Empty( )
+#  An expression that was left out produces the null value, as &null does.
+#  It cannot fail, and has no more results, so it needs no site.
+procedure ir_a_Empty(p, st, inuse, target, bounded, rval)
+    local c
+
+    ir_init(p)
+    c := (ir_coord(\p.coord) | ir_coordinate("", 0, 0))
+    suspend ir_chunk(p.ir.start, [
+        ir_Key(c, target, ir_key("null"), &null, &null),
+        ir_Goto(c, p.ir.success)
+        ])
+    /bounded & suspend ir_chunk(p.ir.resume, [ ir_Goto(c, p.ir.failure) ])
+end
+
 # record a_NoOp( )
 procedure ir_a_NoOp(p, st, inuse, target, bounded, rval)
     local c
@@ -368,7 +383,6 @@ procedure ir_a_Call(p, st, inuse, target, bounded, rval)
     local closure, L, i, fn, args
 
     \p.coord | runerr(500, p)
-    every /(!p.args.exprList) := ir_synth(a_Key("null", p.coord))
     if type(p.args) == "a_CoexpList" then {
         L := []
         every put(L, ir_synth(a_Create(!p.args.exprList, p.coord)))
@@ -471,8 +485,6 @@ procedure ir_a_Binop(p, st, inuse, target, bounded, rval)
             ">=", ">", "<<", "<<=", "==", "~==", ">>=", ">=", ">>",
             "===", "~===", "|||", "||", "@" ])
     }
-
-    /p.right := ir_synth(a_Key("null", p.coord))
 
     if p.op == "&" then {
         suspend ir_conjunction(p, st, inuse, target, bounded, rval)
@@ -794,7 +806,8 @@ end
 #
 #  An identifier may be fetched by value if nothing evaluated after it
 #  can change it, fail, or be resumed: if the operands that follow are
-#  literals, identifiers, or keywords that have exactly one result.
+#  literals, identifiers, keywords that have exactly one result, or empty
+#  expressions.
 procedure ir_fetch(L, deref)
     local i, c
 
@@ -805,7 +818,7 @@ procedure ir_fetch(L, deref)
             insert(ir_byvalue, c)
         }
         if not (type(c) == ("a_Ident" | "a_Intlit" | "a_Reallit" |
-                            "a_Stringlit" | "a_Csetlit") |
+                            "a_Stringlit" | "a_Csetlit" | "a_Empty") |
                 (type(c) == "a_Key" & (\c.semantics).results == "one")) then {
             break
         }
@@ -816,8 +829,6 @@ end
 # record a_ProcBody( nexprList )
 procedure ir_a_ProcBody(p, st, inuse, target, bounded, rval)
     local L, i, tiu
-
-    every /(!p.nexprList) := ir_synth(a_Key("null", p.coord), "always bounded")
 
     ir_init(p)
 
@@ -892,8 +903,6 @@ end
 procedure ir_a_Return(p, st, inuse, target, bounded, rval)
     local t, tiu, mk, scan
 
-    /p.expr := ir_synth(a_Key("null", p.coord), "always bounded")
-
     ir_init(p)
     t := ir_tmp(st, inuse)
     mk := ir_tmp(st, inuse)
@@ -958,8 +967,7 @@ end
 procedure ir_a_Suspend(p, st, inuse, target, bounded, rval)
     local t, tmp, susp, tiu, scan
 
-    /p.body := ir_synth(a_Key("fail", p.coord), "always bounded") &
-        /p.expr := ir_synth(a_Key("null", p.coord))
+    /p.body := ir_synth(a_Key("fail", p.coord), "always bounded")
 
     ir_init_loop(p, st, inuse, target, bounded, rval)
     t := ir_label(p, "suspend")
@@ -1127,8 +1135,6 @@ procedure ir_a_Break(p, st, inuse, target, bounded, rval)
 
     curloop := p.semantics.target_loop
 
-    /p.expr := ir_synth(a_Key("null", p.coord), curloop.ir.x.bounded)
-
     ir_init(p)
 
     tmp := copy(curloop.ir.x.in_st)
@@ -1227,12 +1233,9 @@ end
 procedure ir_a_Mutual(p, st, inuse, target, bounded, rval)
     local L, i
 
+    #  () produces the null value
     if *p.exprList = 0 then {
-        p.exprList := [ &null ]
-    }
-    every i := 1 to *p.exprList do {
-        /p.exprList[i] := ir_synth(a_Key("null", p.coord),
-                                   if i = *p.exprList then bounded else &null)
+        p.exprList := [ ir_synth(a_Key("null", p.coord), bounded) ]
     }
 
     ir_init(p)
@@ -1257,12 +1260,6 @@ end
 # record a_Compound( exprList )
 procedure ir_a_Compound(p, st, inuse, target, bounded, rval)
     local L, i, tiu
-
-    every i := 1 to *p.exprList do {
-        /p.exprList[i] := ir_synth(a_Key("null", p.coord),
-                                   if i = *p.exprList then bounded
-                                   else "always bounded")
-    }
 
     ir_init(p)
 
@@ -1347,8 +1344,6 @@ procedure ir_a_ListConstructor(p, st, inuse, target, bounded, rval)
     local L, i, args
 
     \p.coord | runerr(500, p)
-    every /(!p.exprList) := ir_synth(a_Key("null", p.coord))
-
     ir_init(p)
 
     args := []
@@ -1455,6 +1450,7 @@ procedure ir_gen(p, st, inuse, target)
         }
     }
     case type(p) of {
+    "a_Empty" : suspend ir_a_Empty(p, st, inuse, target, bounded, rval)
     "a_NoOp" : suspend ir_a_NoOp(p, st, inuse, target, bounded, rval)
     "a_Field" : suspend ir_a_Field(p, st, inuse, target, bounded, rval)
     "a_Call" : suspend ir_a_Call(p, st, inuse, target, bounded, rval)

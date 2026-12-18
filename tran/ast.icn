@@ -8,6 +8,10 @@
 #	node_id	an integer that identifies the node within its source file.
 #		The parser numbers nodes from 1 in source order, parents
 #		before children.
+#
+#  After parsing, no other field is null except those marked "null if"
+#  below.  Each is a clause or a detail that may be absent; an expression
+#  that is left out is an a_Empty.
 
 #  An error in the source program, found by the lexer, the parser or
 #  ast_sem.  The translator writes the message and stops.  A program
@@ -21,35 +25,52 @@ procedure front_error(msg)
     stop(msg)
 end
 
+#  An expression that was left out where the grammar allows it, as in
+#  "f(x,)", "[,]", "x[]", "{e;}", "return" and "break", and between the
+#  semicolons of ";;".  It produces the null value.  coord is where the
+#  expression would have begun: the token that follows.  (A clause that is
+#  left out, such as a missing else or do, is null, not an a_Empty.)
+record a_Empty(coord, ir, semantics, node_id)
+#  A step that does nothing and goes on.  The parser never makes one; the
+#  IR generator uses it where it needs a node.
 record a_NoOp(coord, ir, semantics, node_id)
 record a_Field(expr, field, coord, ir, semantics, node_id)
 record a_Scan(op, expr, body, coord, ir, semantics, node_id)
 record a_Limitation(expr, limit, coord, ir, semantics, node_id)
 record a_Not(expr, coord, ir, semantics, node_id)
+#  coord is always null: the a_Call has the position.
 record a_CoexpList(exprList, coord, ir, semantics, node_id)
 record a_Alt(eList, coord, ir, semantics, node_id)
 record a_RepAlt(expr, coord, ir, semantics, node_id)
+#  dflt: the expression of the default clause; null if there is none.
 record a_Case(expr, clauseList, dflt, coord, ir, semantics, node_id)
 record a_Cclause(expr, body, coord, ir, semantics, node_id)
+#  body: the do clause; null if there is none.
 record a_Every(expr, body, coord, ir, semantics, node_id)
 record a_Sectionop(op, val, left, right, coord, ir, semantics, node_id)
 record a_Binop(op, left, right, coord, ir, semantics, node_id)
 record a_Unop(op, operand, coord, ir, semantics, node_id)
 record a_Global(idList, coord, ir, semantics, node_id)
+#  elseexpr: the else clause; null if there is none.
 record a_If(expr, thenexpr, elseexpr, coord, ir, semantics, node_id)
+#  expr: null if the procedure has no initial clause.
 record a_Initial(expr, coord, ir, semantics, node_id)
 record a_Invocable(invocList, coord, ir, semantics, node_id)
 #  an invocable operand written with a number of operands, as in "+":2;
 #  name is an a_Stringlit and arity an a_Intlit
 record a_InvocOp(name, arity, coord, ir, semantics, node_id)
 record a_Link(linkfileList, coord, ir, semantics, node_id)
-#  literals also carry source_text, the literal exactly as written in the source
+#  literals also carry source_text, the literal exactly as written in the source.
+#  It is never null after parsing; it may be in a literal that a later
+#  phase makes up, or in a tree read back from JSON that lacks the member.
 record a_Intlit(int, coord, ir, source_text, semantics, node_id)
 record a_Reallit(real, coord, ir, source_text, semantics, node_id)
 record a_Stringlit(str, coord, ir, source_text, semantics, node_id)
 record a_Csetlit(str, coord, ir, source_text, semantics, node_id)
 record a_Locals(idList, coord, ir, semantics, node_id)
 record a_Statics(idList, coord, ir, semantics, node_id)
+#  accumulate: 1 if the last parameter is followed by [], so that it
+#  receives a list of the remaining arguments; null if not.
 record a_ProcDecl(ident, paramList, accumulate, localsList, code, coord,
                   endcoord, ir, semantics, node_id)
 record a_ProcBody(nexprList, coord, ir, semantics, node_id)
@@ -58,18 +79,23 @@ record a_Record(ident, idlist, coord, ir, semantics, node_id)
 record a_Repeat(expr, coord, ir, semantics, node_id)
 record a_Return(expr, coord, ir, semantics, node_id)
 record a_Fail(coord, ir, semantics, node_id)
+#  body: the do clause; null if there is none.
 record a_Suspend(expr, body, coord, ir, semantics, node_id)
+#  body: the do clause; null if there is none.
 record a_Until(expr, body, coord, ir, semantics, node_id)
+#  body: the do clause; null if there is none.
 record a_While(expr, body, coord, ir, semantics, node_id)
 record a_Create(expr, coord, ir, semantics, node_id)
 record a_Ident(id, coord, ir, semantics, node_id)
 record a_Next(coord, ir, semantics, node_id)
 record a_Break(expr, coord, ir, semantics, node_id)
+#  byexpr: the increment; null if there is no by clause.
 record a_ToBy(fromexpr, toexpr, byexpr, coord, ir, semantics, node_id)
 record a_Mutual(exprList, coord, ir, semantics, node_id)
 record a_Compound(exprList, coord, ir, semantics, node_id)
 record a_ListConstructor(exprList, coord, ir, semantics, node_id)
 record a_Key(id, coord, ir, semantics, node_id)
+#  coord is always null: the a_Call has the position.
 record a_Arglist(exprList, coord, ir, semantics, node_id)
 record a_Call(fn, args, coord, ir, semantics, node_id)
 
@@ -87,9 +113,14 @@ record a_Call(fn, args, coord, ir, semantics, node_id)
 #
 #  A reader refuses a document whose version it does not know.  It accepts
 #  a later revision of a version it knows, ignoring unknown members.
+#
+#  History (doc/ast.md has it too):
+#	version 1	the first.
+#	version 2	an expression that is left out is an Empty node, not
+#			null.  null now means only a clause that is absent.
 
 procedure ast_format_version()
-    return 1
+    return 2
 end
 
 procedure ast_format_revision()

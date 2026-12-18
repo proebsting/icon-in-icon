@@ -762,7 +762,8 @@ procedure ev_evalg(p, env, force)
    "a_Stringlit":  return p.str
    "a_Csetlit":    return p.str
    "a_NoOp":       return &null
-   "null":         return &null		# an omitted expression
+   "a_Empty":      return &null		# an omitted expression
+   "null":         return &null		# an absent clause
 
    "a_Ident":
       case p.semantics.scope of {

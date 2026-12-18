@@ -151,7 +151,7 @@ end
 #  The location that icont gives a node, or null if it gives none.
 procedure u_iloc(p)
     case type(p) of {
-    "null":          return
+    "null" | "a_Empty": return
     "lex_coordinate": return p
     "a_Limitation" | "a_Not" | "a_RepAlt":
         return u_iloc(p.expr)
@@ -648,7 +648,8 @@ procedure u_scan(p)
         every i := 2 to *p - 4 do
             u_scan(p[i])
     }
-    "a_Key" | "a_Next" | "a_Fail" | "a_NoOp" | "null" | "string" | "integer":
+    "a_Key" | "a_Next" | "a_Fail" | "a_NoOp" | "a_Empty" | "null" |
+    "string" | "integer":
         &null
     default: {
         if match("a_", type(p)) then
@@ -759,12 +760,15 @@ procedure u_constant_declarations()
 end
 
 # record a_ProcBody( nexprList )
+#  A procedure ends with a pnull before its pfail, as icont's do, unless
+#  the body is empty.  If the last expression is an empty one, as a
+#  semicolon before end leaves, that is the pnull.
 procedure u_gen_a_ProcBody(s, p)
     local lab, i, index
 
     every index := 1 to *p.nexprList do {
         i := p.nexprList[index]
-        if /i & index = *p.nexprList  then {
+        if type(i) == "a_Empty" & index = *p.nexprList then {
             put(s, u_pnull())
         } else {
             lab := @u_nextlab
@@ -774,7 +778,7 @@ procedure u_gen_a_ProcBody(s, p)
             put(s, u_lab(lab))
         }
     }
-    if *p.nexprList > 0 & \p.nexprList[-1] then {
+    if *p.nexprList > 0 & type(p.nexprList[-1]) ~== "a_Empty" then {
         put(s, u_pnull())
     }
     u_coord(s, p)
@@ -809,13 +813,9 @@ procedure u_gen_a_Return(s, p)
 
     lab := @u_nextlab
     put(s, u_mark(lab))
-    if \p.expr then {
-        u_marks +:= 1
-        u_gen(s, p.expr)
-        u_marks -:= 1
-    } else {
-        put(s, u_pnull())
-    }
+    u_marks +:= 1
+    u_gen(s, p.expr)
+    u_marks -:= 1
     u_coord(s, p)
     put(s, u_pret())
     put(s, u_lab(lab))
@@ -1044,6 +1044,7 @@ procedure u_gen(s, p)
     case type(p) of {
 
     "null" : return put(s, u_pnull())
+    "a_Empty" : return put(s, u_pnull())
 
     "a_Alt" : return u_gen_a_Alt(s, p)
     "a_Call" : return u_gen_a_Call(s, p)
