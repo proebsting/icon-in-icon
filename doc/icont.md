@@ -131,12 +131,8 @@ These affected all that the translator produces, not only its ucode.
 `icont` does some things that one would not expect.
 Since the aim is the same ucode, `iconf -b` now does them too.
 
-- **`{}` and `()` are taken for an omitted expression.**
-  So `if e1 then e2 else {}` has no `else` clause, and fails when `e1`
-  fails; `[{}]` is an empty list; `f({})` passes no argument; and
-  `{}(a,b)` is `(a,b)`.
-  This is a dubious policy, but the IR follows it as well as the ucode,
-  so that a program behaves alike however it is compiled.
+- **A loop body or an `initial` clause of `{}` or `()`** generates no
+  code, as if it had been left out.  What the program does is the same.
 - **`||x` and `|||x`** are one repeated alternation, not two or three.
 - **A comment that starts a line with `#line`** must go on to give
   a line number: `#linear search` at the left margin is an error.
@@ -150,6 +146,20 @@ Since the aim is the same ucode, `iconf -b` now does them too.
 
 ## Differences that remain
 
+- **`{}` and `()`.**
+  `icont` takes them for an expression that was left out, so
+  `if e1 then e2 else {}` has no `else` clause and fails when `e1`
+  fails; `[{}]` is an empty list; `f({})` passes no argument; and
+  `{}(a,b)` is `(a,b)`.  This translator follows the book, in which
+  they are expressions whose value is null: an `else` clause, a list of
+  one element, an argument, and a call of the null value (error 106).
+  A program that uses them behaves differently.  (Until December 2026
+  this translator copied `icont`.)
+- **`end` straight after an expression.**
+  In the book's grammar a procedure body is a sequence of expressions
+  separated by semicolons, and `end` may follow the last directly, as
+  in `procedure f(); write(3) end`.  This translator accepts that;
+  `icont` refuses it.
 - **Real literals out of range.**
   `icont` accepts `1e400`, and the program then computes with a wrong
   value (1.0, with Icon 9.5.25a).  This translator rejects the literal.
@@ -183,10 +193,8 @@ None of them is known to be an error.
   The other five have `p{e1,e2}`: `icont` puts a line and column record
   at each comma, and the tree does not say where the commas were, so
   those records differ.
-  A call written `{}(a,b)` has the same kind of gap: the code generated
-  from the tree differs, though it does the same thing.
-  The parser keeps both facts as notes beside the tree
-  (`parse_note` in `tran/parse.icn`); to close the gap they would have
+  The parser keeps that fact as a note beside the tree
+  (`parse_note` in `tran/parse.icn`); to close the gap it would have
   to go into the tree, which changes the JSON format.
 - **The version of the JSON format.**
   The `str` of a `Csetlit` was the members of the cset in sorted order
@@ -194,7 +202,8 @@ None of them is known to be an error.
   The format was left at version 1, revision 0, because a reader that
   takes the string for a set of characters sees no change.
   A reader that relied on the order would; if that matters,
-  the revision should go up.
+  the revision should go up.  (The format has since gone to version 2,
+  for the `Empty` node: see `doc/ast.md`.)
 - **A check not repeated after the last changes.**
   The comparison of preprocessed text with `icont -E` was not repeated
   after the change to cset literals, which did not touch the

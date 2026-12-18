@@ -32,9 +32,10 @@ there usually gives, leaves an `Empty` as the last expression; and `end`
 may follow the last expression directly, as in
 `procedure f(); write(3) end`, which `icont` refuses.
 
-For agreement with `icont`, `()` and `{}` are still taken for omitted
-expressions in four places (see "A DUBIOUS POLICY" in `tran/parse.icn`):
-`[()]` is the empty list and `f(())` passes no argument.
+`()` and `{}` are not omitted expressions: each is an expression whose
+value is null (a `Mutual` with no expressions, and a `Compound` holding
+one `Empty`).  So `[()]` is a list of one element and `f(())` passes one
+argument.  `icont` differs here: see `doc/icont.md`.
 
 ## Semantics
 

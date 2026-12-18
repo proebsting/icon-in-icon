@@ -169,22 +169,18 @@ procedure u_iloc(p)
     }
 end
 
-#  Succeeds if p is what icont takes for an omitted expression; see the
-#  note on this in parse.icn.  The parser has dealt with the places where
-#  that changes what a program does.  It is used here for the places
-#  where it changes only the code: icont generates nothing for a loop
-#  body or an initial clause that is {} or ().
+#  Succeeds if p is what icont takes for an omitted expression: an
+#  absent clause, an a_Empty, or () or {}, or one of those in parentheses
+#  or braces.  (See the note on {} and () in parse.icn.)  It is used for
+#  the places where the difference changes only the code: icont generates
+#  nothing for a loop body or an initial clause that is {} or ().
 procedure u_empty(p)
-    return parse_empty(p)
-end
-
-#  Generate what icont does for {}(e1,...,en) or ()(e1,...,en), which the
-#  parser has turned into the node p and noted.  L is the arguments.
-procedure u_gen_nocall(s, p, L)
-    put(s, u_pushn1())
-    every u_gen(s, !L)
-    u_coord(s, p.coord)
-    put(s, u_invoke(*L))
+    return case type(p) of {
+        "a_Empty" | "null": &null
+        "a_Mutual":   *p.exprList = 0 |
+                      (*p.exprList = 1 & u_empty(p.exprList[1]))
+        "a_Compound": *p.exprList = 1 & u_empty(p.exprList[1])
+    }
 end
 
 # record a_NoOp( )
@@ -272,12 +268,7 @@ end
 procedure u_gen_a_Call(s, p)
     local L, i, commas, loc
 
-    #  as in icont, (){e} and {}{e} do not evaluate a function
-    if u_empty(p.fn) then {
-        put(s, u_pushn1())
-    } else {
-        u_gen(s, p.fn)
-    }
+    u_gen(s, p.fn)
     if type(p.args) == "a_CoexpList" then {
         #  f{e1,e2} is f([create e1, create e2])
         put(s, u_pnull())
@@ -987,9 +978,7 @@ end
 
 # record a_Mutual( exprList )
 procedure u_gen_a_Mutual(s, p)
-    if \parse_note[p] then {
-        u_gen_nocall(s, p, parse_note[p])
-    } else if *p.exprList = 0 then {
+    if *p.exprList = 0 then {
         put(s, u_pnull())
     } else if *p.exprList = 1 then {
         u_gen(s, p.exprList[1])
@@ -1034,8 +1023,6 @@ end
 procedure u_gen_a_Key(s, p)
     member(u_keywords(), p.id) |
         semantic_error(image(p.id) || ": invalid keyword", p.coord)
-    if \parse_note[p] then
-        return u_gen_nocall(s, p, parse_note[p])
     u_coord(s, p)
     put(s, u_keywd(p.id))
 end

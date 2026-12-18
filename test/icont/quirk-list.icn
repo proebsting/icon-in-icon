@@ -1,5 +1,7 @@
-# For the same reason [{}] and [()] are empty lists, and f({}) passes
+# In icont, for the same reason, [{}] and [()] are empty lists, and f({}) passes
 # no argument.
+# This translator follows the book: [{}] has one element, and f({})
+# passes one argument.  THIS DIFFERENCE REMAINS.
 procedure main()
    write(*[{}], *[()], *[({})])
    f({})

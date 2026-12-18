@@ -38,9 +38,9 @@ prefix-double: same (identical ucode)
 prefix-equal: same (identical ucode)
 quirk-augmented: same (identical ucode)
 quirk-bodies: same (identical ucode)
-quirk-call: same (identical ucode)
-quirk-else: same (identical ucode)
-quirk-list: same (identical ucode)
+quirk-call: DIFFERENT: ucode differs
+quirk-else: DIFFERENT: ucode differs
+quirk-list: DIFFERENT: ucode differs
 radix-empty: same (both reject)
 radix-forms: same (identical ucode)
 real-range: DIFFERENT: icont accepts, iconf rejects

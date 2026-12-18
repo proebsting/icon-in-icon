@@ -1,6 +1,8 @@
 # icont cannot tell {} or () from an omitted expression.  So it takes
 # "else {}" for no else clause, and this "if" fails instead of
 # producing the null value.
+# This translator follows the book: "else {}" is an else clause, and
+# the "if" produces the null value.  THIS DIFFERENCE REMAINS.
 procedure main()
    write(image(if 1 = 2 then 3 else {}) | "failed")
    write(image(if 1 = 2 then 3 else ()) | "failed")

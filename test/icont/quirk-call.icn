@@ -1,4 +1,6 @@
-# For the same reason {}(a,b) and ()(a,b) are (a,b).
+# In icont, for the same reason, {}(a,b) and ()(a,b) are (a,b).
+# This translator follows the book: {}(a,b) is a call of the null value.
+# THIS DIFFERENCE REMAINS.
 procedure main()
    write({}(1,2))
    write(()(3,4))
